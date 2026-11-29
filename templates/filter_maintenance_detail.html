@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Filter History – {{ household['house_id'] }} | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 7 &bull; FILTER MAINTENANCE</span>
+            <span class="eyebrow-muted">{{ household['house_id'] }} &bull; Interval: {{ interval_days }} Days</span>
+        </div>
+        <h2>Filter Maintenance – {{ household['house_id'] }} ({{ household['owner_name'] }})</h2>
+        <p class="page-subtitle">
+            Record physical filter inspections, maintenance performed, replacement requirements, and next inspection dates.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <a href="{{ url_for('filter_maintenance_list') }}" class="btn btn-secondary">All Households</a>
+        <a href="{{ url_for('treatment_detail', house_pk=household['id']) }}" class="btn btn-secondary">Treatment Lifecycle</a>
+    </div>
+</section>
+
+<div class="disclaimer-box warning">
+    <strong>Sensor &amp; Filter Notice:</strong> {{ disclaimer }}
+</div>
+
+<section class="forms-grid-2">
+    <div class="card card-accent-green">
+        <div class="card-header">
+            <div>
+                <h3>Record Filter Inspection</h3>
+                <p>Sanitation worker physical inspection log</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('record_filter_inspection', house_pk=household['id']) }}">
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="fm-date">Filter Inspection Date</label>
+                    <input type="date" id="fm-date" name="inspection_date" required>
+                </div>
+                <div class="form-group">
+                    <label for="fm-cond">Filter Condition</label>
+                    <select id="fm-cond" name="filter_condition" required>
+                        {% for cond in filter_conditions %}
+                        <option value="{{ cond }}">{{ cond }} ({{ filter_status_labels[cond] }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="fm-maint">Maintenance Performed</label>
+                <input type="text" id="fm-maint" name="maintenance_performed" placeholder="e.g., Rinsed mesh screen, cleared silt trap">
+            </div>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="fm-repl">Replacement Required?</label>
+                    <select id="fm-repl" name="replacement_required">
+                        <option value="no">No</option>
+                        <option value="yes">Yes – Replacement Recommended</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="fm-next">Next Inspection Date</label>
+                    <input type="date" id="fm-next" name="next_inspection_date">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="fm-rem">{{ t('common.remarks', 'Remarks') }}</label>
+                <textarea id="fm-rem" name="remarks" rows="2" placeholder="Additional observations..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Filter Inspection</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Filter Inspection History</h3>
+                <p>Past filter checks and maintenance actions for {{ household['house_id'] }}</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Condition &amp; Status</th>
+                        <th>Maintenance Performed</th>
+                        <th>Next Due</th>
+                        <th>Inspector</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td>{{ r['inspection_date'] }}</td>
+                        <td>
+                            <div>{{ r['filter_condition'] }}</div>
+                            {% set status_label = 'Replacement Recommended' if r['replacement_required'] else filter_status_labels.get(r['filter_condition'], 'Inspection Due') %}
+                            <span class="cell-secondary">{{ status_label }}</span>
+                        </td>
+                        <td>
+                            <div>{{ r['maintenance_performed'] or '—' }}</div>
+                            {% if r['remarks'] %}<div class="cell-secondary">{{ r['remarks'] }}</div>{% endif %}
+                        </td>
+                        <td>{{ r['next_inspection_date'] or '—' }}</td>
+                        <td class="cell-secondary">{{ r['inspector_name'] or 'Staff' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="empty-cell">No filter inspections recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

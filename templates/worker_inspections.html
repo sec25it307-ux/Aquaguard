@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Physical Inspections | {{ system_app_name }}{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">SANITATION WORKER PHYSICAL INSPECTION</span>
+            <span class="eyebrow-muted">Field Verification &amp; Evidence Reporting</span>
+        </div>
+        <h2>Assigned Complaint Inspections</h2>
+        <p class="page-subtitle">
+            View complaints assigned to you, inspect the reported location and resident photograph, and submit your field inspection report for Panchayat review.
+        </p>
+    </div>
+</section>
+
+{% for c in complaints %}
+{% set inspections = inspections_map.get(c['id'], []) %}
+<article class="card" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+        <div>
+            <h3>{{ c['complaint_code'] }} &bull; {{ c['category'] }}</h3>
+            <p>
+                Resident: <strong>{{ c['resident_name'] }}</strong>
+                {% if c['house_id'] %}&bull; Household: <strong>{{ c['house_id'] }}</strong> ({{ c['ward'] }}){% endif %}
+                &bull; Submitted: {{ c['created_at'] }}
+            </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <span class="status-badge">{{ c['verification_status'] or c['status'] }}</span>
+            <span class="priority-badge priority-{{ c['priority']|lower }}">{{ c['priority'] }}</span>
+        </div>
+    </div>
+
+    <div class="forms-grid-2">
+        <div>
+            <p><strong>Problem Description:</strong> {{ c['description'] }}</p>
+            <p style="margin-top:0.5rem;"><strong>Reported Location:</strong> {{ c['location_text'] }}</p>
+            {% if c['latitude'] is not none and c['longitude'] is not none %}
+            <p class="cell-secondary">GPS: {{ "%.6f"|format(c['latitude']) }}, {{ "%.6f"|format(c['longitude']) }}</p>
+            <div class="worker-map-preview"
+                 data-lat="{{ c['latitude'] }}"
+                 data-lng="{{ c['longitude'] }}"
+                 data-label="{{ c['complaint_code'] }}: {{ c['location_text'] }}"
+                 style="height: 190px; margin-top: 0.5rem; border-radius: 8px; border: 1px solid #cbd5e1;"></div>
+            {% else %}
+            <p class="cell-secondary">No GPS coordinates provided; follow the manual location description above.</p>
+            {% endif %}
+
+            {% if c['photo_filename'] %}
+            <div style="margin-top: 0.75rem;">
+                <strong>Resident Submitted Photograph:</strong><br>
+                <img src="{{ url_for('serve_complaint_photo', complaint_id=c['id'], kind='resident') }}"
+                     alt="Resident photo for {{ c['complaint_code'] }}"
+                     style="max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: 0.35rem;">
+            </div>
+            {% endif %}
+        </div>
+
+        <div>
+            <h4 style="margin-bottom: 0.5rem;">Submit Physical Inspection Report</h4>
+            <form method="POST" action="{{ url_for('submit_worker_inspection', complaint_id=c['id']) }}" enctype="multipart/form-data" class="stack-form">
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="wi-dt-{{ c['id'] }}">Inspection Date &amp; Time *</label>
+                        <input type="datetime-local" id="wi-dt-{{ c['id'] }}" name="inspection_datetime" value="{{ now_dt }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="wi-stag-{{ c['id'] }}">Stagnant Greywater Observed? *</label>
+                        <select id="wi-stag-{{ c['id'] }}" name="stagnant_greywater_observed">
+                            <option value="yes">Yes – Observed</option>
+                            <option value="no">No – Not Observed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="wi-obs-{{ c['id'] }}">Inspection Observations *</label>
+                    <textarea id="wi-obs-{{ c['id'] }}" name="observations" rows="2" placeholder="Describe site condition, drain status, and findings..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="wi-act-{{ c['id'] }}">Recommended Corrective Action</label>
+                    <input type="text" id="wi-act-{{ c['id'] }}" name="recommended_action" placeholder="e.g., Desilt drain channel, repair outlet pipe">
+                </div>
+
+                <div class="form-group">
+                    <label for="wi-photo-{{ c['id'] }}">Upload Inspection Photograph (JPG/JPEG/PNG, max 5 MB)</label>
+                    <input type="file" id="wi-photo-{{ c['id'] }}" name="inspection_photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                </div>
+
+                <button type="submit" class="btn btn-primary">Submit Inspection Report</button>
+            </form>
+
+            {% if inspections %}
+            <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0;">
+                <strong>Submitted Inspection History:</strong>
+                {% for ins in inspections %}
+                <div class="feedback-item" style="margin-top:0.4rem;">
+                    <div><strong>{{ ins['inspection_datetime'] }}</strong> &bull; Stagnant Greywater: {{ 'Yes' if ins['stagnant_greywater_observed'] else 'No' }}</div>
+                    <div>{{ ins['observations'] }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</article>
+{% else %}
+<div class="card">
+    <p class="empty-cell">No complaint inspections are currently assigned to you.</p>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    if (!window.L) return;
+    document.querySelectorAll('.worker-map-preview').forEach(function(el) {
+        const lat = parseFloat(el.dataset.lat);
+        const lng = parseFloat(el.dataset.lng);
+        const label = el.dataset.label || 'Assigned Location';
+        if (isNaN(lat) || isNaN(lng)) return;
+        const map = L.map(el).setView([lat, lng], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        L.marker([lat, lng]).addTo(map).bindPopup(label);
+    });
+})();
+</script>
+{% endblock %}

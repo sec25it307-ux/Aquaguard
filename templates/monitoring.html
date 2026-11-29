@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Sensor Monitoring | AQUAGUARD{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span id="monitoring-mode-badge" class="sim-banner-pill">SIMULATED DATA &ndash; ESP32 NOT CONNECTED</span>
+            <span id="device-status-pill" class="source-badge source-simulated">DEVICE OFFLINE</span>
+        </div>
+        <h2>Household Sensor Monitoring</h2>
+        <p class="page-subtitle">
+            Live greywater tank level (%), discharge flow rate (L/min), optional leakage/temperature telemetry, and automated alerts.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <div class="select-group">
+            <label for="monitor-house-select">Select Household</label>
+            <select id="monitor-house-select" data-initial-house="{{ selected_house_id }}">
+                {% for h in households %}
+                <option value="{{ h['house_id'] }}" {% if h['house_id'] == selected_house_id %}selected{% endif %}>
+                    {{ h['house_id'] }} &mdash; {{ h['owner_name'] }} ({{ h['ward'] }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" id="refresh-monitoring-btn" class="btn btn-secondary">
+            Refresh Now
+        </button>
+    </div>
+</section>
+
+<div id="active-alert-banner" class="alert-banner hidden" role="alert">
+    <div class="alert-banner-content">
+        <strong id="alert-banner-title">Abnormal Reading Detected</strong>
+        <p id="alert-banner-message"></p>
+    </div>
+    <a href="{{ url_for('maintenance') }}" class="btn btn-sm btn-outline-light">View Maintenance</a>
+</div>
+
+<section class="kpi-grid" aria-label="Latest Household Telemetry">
+    <article class="kpi-card kpi-blue">
+        <span class="kpi-label">Latest Water Level</span>
+        <strong class="kpi-value" id="latest-water-level">--%</strong>
+        <span class="kpi-meta" id="latest-tank-info">Tank capacity: -- L</span>
+    </article>
+
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Latest Flow Rate</span>
+        <strong class="kpi-value" id="latest-flow-rate">-- L/min</strong>
+        <span class="kpi-meta" id="latest-extra-sensors">Leakage: N/A &bull; Temp: N/A</span>
+    </article>
+
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Classification Status</span>
+        <div class="kpi-status-wrap">
+            <span id="latest-status-badge" class="status-badge status-no-data">Loading...</span>
+        </div>
+        <span class="kpi-meta" id="latest-source-meta">Source: --</span>
+    </article>
+
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Device &amp; Last Updated</span>
+        <strong class="kpi-value kpi-value-sm" id="latest-recorded-at">--</strong>
+        <span class="kpi-meta" id="latest-device-meta">Device: Not registered</span>
+    </article>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Illustrative Thresholds Notice:</strong> {{ threshold_note }}
+</div>
+
+<section class="monitoring-layout">
+    <div class="monitoring-main">
+        <div class="charts-grid">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h3>Water Level History (%)</h3>
+                        <p>Configured threshold: &ge; {{ "%.0f"|format(thresholds['high_water_level_pct']) }}%</p>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="waterLevelChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h3>Flow Rate History (L/min)</h3>
+                        <p>No Flow &le; {{ "%.2f"|format(thresholds['no_flow_lpm']) }} L/min</p>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="flowRateChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Sensor Reading History</h3>
+                    <p>Distinguishes SIMULATED DATA from LIVE HARDWARE DATA (ESP32_HARDWARE)</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table" id="readings-history-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Water Level</th>
+                            <th>Flow Rate</th>
+                            <th>Extras</th>
+                            <th>Status</th>
+                            <th>Source</th>
+                            <th>Alert / Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="7" class="empty-cell">Loading sensor readings...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <aside class="monitoring-sidebar">
+        {% if session.get('role') in ['admin', 'worker'] %}
+        <div class="card card-accent-green">
+            <div class="card-header">
+                <div>
+                    <h3>Sensor Simulator</h3>
+                    <p>SIMULATED DATA (works without ESP32)</p>
+                </div>
+            </div>
+
+            <div id="simulator-feedback" class="alert hidden"></div>
+
+            <form id="sensor-simulator-form" class="stack-form">
+                <div class="form-group">
+                    <label for="sim-house-id">Target Household</label>
+                    <input type="text" id="sim-house-id" name="house_id" value="{{ selected_house_id }}" readonly>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="sim-water-level">Water Level (%)</label>
+                        <input
+                            type="number"
+                            id="sim-water-level"
+                            name="water_level"
+                            min="0"
+                            max="100"
+                            step="0.1"
+                            placeholder="0 - 100"
+                            required
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="sim-flow-rate">Flow Rate (L/min)</label>
+                        <input
+                            type="number"
+                            id="sim-flow-rate"
+                            name="flow_rate"
+                            min="0"
+                            max="500"
+                            step="0.01"
+                            placeholder="e.g., 2.40"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="sim-leakage">Leakage Sensor</label>
+                        <select id="sim-leakage" name="leakage_detected">
+                            <option value="">Not Connected</option>
+                            <option value="0">Dry (No Leak)</option>
+                            <option value="1">Wet (Possible Leak)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="sim-temp">Temp (&deg;C, Opt.)</label>
+                        <input type="number" id="sim-temp" name="temperature_c" step="0.1" min="-20" max="100" placeholder="e.g., 28.5">
+                    </div>
+                </div>
+
+                <div class="preset-group">
+                    <span class="preset-label">Quick Demonstration Presets:</span>
+                    <div class="preset-buttons">
+                        <button type="button" class="btn btn-xs btn-preset" data-water="45" data-flow="2.5">Normal</button>
+                        <button type="button" class="btn btn-xs btn-preset" data-water="94" data-flow="1.8">High Water</button>
+                        <button type="button" class="btn btn-xs btn-preset" data-water="55" data-flow="0.6">Low Flow</button>
+                        <button type="button" class="btn btn-xs btn-preset" data-water="70" data-flow="0.05">No Flow</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="sim-submit-btn">
+                    Submit Simulated Reading
+                </button>
+            </form>
+        </div>
+        {% else %}
+        <div class="card card-accent-blue">
+            <div class="card-header">
+                <div>
+                    <h3>Read-Only Resident Access</h3>
+                    <p>Role: {{ session.get('role_label') }}</p>
+                </div>
+            </div>
+            <p class="readonly-note">
+                You can view live household greywater telemetry, historical charts, and active alerts.
+                Only Panchayat Administrators and Sanitation Workers can submit simulated sensor readings.
+            </p>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Open Maintenance Tasks</h3>
+                    <p>Unresolved alerts for this household</p>
+                </div>
+            </div>
+            <div id="household-pending-maintenance" class="mini-task-list">
+                <p class="muted">Loading...</p>
+            </div>
+        </div>
+    </aside>
+</section>
+{% endblock %}

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics &amp; Reports | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 6 &bull; ANALYTICS, REPORTS &amp; CSV EXPORT</span>
+            <span class="eyebrow-muted">Panchayat Administrator Reports</span>
+        </div>
+        <h2>Advanced Analytics &amp; Operational Reports</h2>
+        <p class="page-subtitle">
+            Filter village sanitation records by date range, household, complaint category, task status, or worker, and export CSV reports.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <a href="{{ url_for('export_analytics_csv', report_type='complaints') }}" class="btn btn-sm btn-secondary">Export Complaints CSV</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='sensor_readings') }}" class="btn btn-sm btn-secondary">Export Sensor CSV</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='maintenance') }}" class="btn btn-sm btn-secondary">Export Maintenance CSV</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='hotspots') }}" class="btn btn-sm btn-secondary">Export Hotspots CSV</a>
+    </div>
+</section>
+
+<section class="card card-accent-blue">
+    <div class="card-header">
+        <div>
+            <h3>Report Filters</h3>
+            <p>All metrics below reflect real SQLite database records matching your filters</p>
+        </div>
+    </div>
+    <form method="GET" action="{{ url_for('analytics') }}" class="filter-form-grid">
+        <div class="form-group">
+            <label for="f-start">Start Date</label>
+            <input type="date" id="f-start" name="start_date" value="{{ filters['start_date'] }}">
+        </div>
+        <div class="form-group">
+            <label for="f-end">End Date</label>
+            <input type="date" id="f-end" name="end_date" value="{{ filters['end_date'] }}">
+        </div>
+        <div class="form-group">
+            <label for="f-house">Household</label>
+            <select id="f-house" name="house_id">
+                <option value="">All Households</option>
+                {% for h in households %}
+                <option value="{{ h['house_id'] }}" {% if filters['house_id'] == h['house_id'] %}selected{% endif %}>
+                    {{ h['house_id'] }} &ndash; {{ h['owner_name'] }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="f-cat">Complaint Category</label>
+            <select id="f-cat" name="category">
+                <option value="">All Categories</option>
+                {% for cat in complaint_categories %}
+                <option value="{{ cat }}" {% if filters['category'] == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="f-status">Task Status</label>
+            <select id="f-status" name="status">
+                <option value="">All Statuses</option>
+                {% for st in complaint_statuses %}
+                <option value="{{ st }}" {% if filters['status'] == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="f-worker">Worker</label>
+            <select id="f-worker" name="worker_id">
+                <option value="">All Workers</option>
+                {% for w in workers %}
+                <option value="{{ w['id'] }}" {% if filters['worker_id'] == w['id']|string %}selected{% endif %}>{{ w['name'] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">Apply Filters</button>
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+            <a href="{{ url_for('analytics') }}" class="btn btn-secondary">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="kpi-grid">
+    <article class="kpi-card kpi-blue">
+        <span class="kpi-label">Filtered Complaints</span>
+        <strong class="kpi-value">{{ data['total_complaints'] }}</strong>
+        <span class="kpi-meta">{{ data['resolved_complaints'] }} resolved</span>
+    </article>
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Complaint Resolution Rate</span>
+        <strong class="kpi-value text-green">{{ data['resolution_rate'] }}%</strong>
+        <span class="kpi-meta">Based on filtered complaints</span>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-label">Hotspot Inspections</span>
+        <strong class="kpi-value">{{ data['hotspot_stats'].values()|sum }}</strong>
+        <span class="kpi-meta">Awaiting: {{ data['hotspot_stats'].get('Awaiting Inspection', 0) }}</span>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-label">Registered IoT Devices</span>
+        <strong class="kpi-value">{{ data['device_stats'].values()|sum }}</strong>
+        <span class="kpi-meta">Online: {{ data['device_stats'].get('Online', 0) }} &bull; Offline: {{ data['device_stats'].get('Offline', 0) }}</span>
+    </article>
+</section>
+
+<section class="forms-grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Worker Task Completion Statistics</h3>
+                <p>Assigned vs resolved complaints per sanitation worker</p>
+            </div>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Sanitation Worker</th>
+                    <th>Total Assigned</th>
+                    <th>Resolved</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ws in data['worker_stats'] %}
+                <tr>
+                    <td><strong>{{ ws['worker_name'] }}</strong></td>
+                    <td>{{ ws['total_assigned'] }}</td>
+                    <td>{{ ws['resolved_count'] or 0 }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="empty-cell">No workers found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Sensor Alert Frequency</h3>
+                <p>Reading classification counts for selected date/household filters</p>
+            </div>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Classification</th>
+                    <th>Reading Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for label, cnt in data['alert_frequency'].items() %}
+                <tr>
+                    <td><span class="status-badge status-{{ label|lower|replace(' ', '-') }}">{{ label }}</span></td>
+                    <td><strong>{{ cnt }}</strong></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="2" class="empty-cell">No sensor readings match the current filter.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Filtered Complaints Report ({{ data['complaints']|length }})</h3>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>House</th>
+                    <th>Category</th>
+                    <th>Location</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Worker</th>
+                    <th>Created At</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in data['complaints'] %}
+                <tr>
+                    <td><strong>{{ c['complaint_code'] }}</strong></td>
+                    <td>{{ c['house_id'] or 'N/A' }}</td>
+                    <td>{{ c['category'] }}</td>
+                    <td>{{ c['location_text'] }}</td>
+                    <td><span class="priority-badge priority-{{ c['priority']|lower }}">{{ c['priority'] }}</span></td>
+                    <td><span class="status-badge status-{{ c['status']|lower|replace(' ', '-') }}">{{ c['status'] }}</span></td>
+                    <td>{{ c['worker_name'] or 'Unassigned' }}</td>
+                    <td class="cell-secondary">{{ c['created_at'] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty-cell">No complaints match the selected filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

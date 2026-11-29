@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Records | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">SIMULATED SENSOR DATA &ndash; ESP32 NOT CONNECTED</span>
+            <span class="eyebrow-muted">Sanitation Field Operations &amp; Follow-up</span>
+        </div>
+        <h2>Maintenance &amp; Inspection Records</h2>
+        <p class="page-subtitle">
+            Automated inspection tasks generated from abnormal greywater readings and linked household complaints. Duplicate pending tasks for the same household and issue are prevented.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <a href="{{ url_for('monitoring') }}" class="btn btn-secondary">Back to Monitoring</a>
+    </div>
+</section>
+
+<section class="kpi-grid kpi-grid-2">
+    <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Pending Inspections</span>
+        <strong class="kpi-value text-red">{{ pending_records|length }}</strong>
+        <span class="kpi-meta">Awaiting sanitation worker resolution</span>
+    </article>
+
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Completed Inspections</span>
+        <strong class="kpi-value text-green">{{ completed_records|length }}</strong>
+        <span class="kpi-meta">Verified &amp; closed maintenance records</span>
+    </article>
+</section>
+
+<div class="filter-bar">
+    <button type="button" class="filter-tab active" data-filter="all">All Records ({{ pending_records|length + completed_records|length }})</button>
+    <button type="button" class="filter-tab" data-filter="pending">Pending ({{ pending_records|length }})</button>
+    <button type="button" class="filter-tab" data-filter="completed">Completed ({{ completed_records|length }})</button>
+</div>
+
+<section class="card maintenance-section" data-section="pending">
+    <div class="card-header">
+        <div>
+            <h3>Pending Maintenance Queue</h3>
+            <p>Record inspection date, maintenance activity, remarks, and completion status</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Household</th>
+                    <th>Issue Type</th>
+                    <th>Priority</th>
+                    <th>Trigger Details</th>
+                    <th>Created At</th>
+                    <th>Maintenance Follow-up</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in pending_records %}
+                <tr>
+                    <td><strong>#M-{{ rec['id'] }}</strong></td>
+                    <td>
+                        <div class="cell-primary">{{ rec['house_id'] }} &bull; {{ rec['owner_name'] }}</div>
+                        <div class="cell-secondary">{{ rec['ward'] }}</div>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ rec['issue_type']|lower|replace(' ', '-') }}">
+                            {{ rec['issue_type'] }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="priority-badge priority-{{ rec['priority']|lower }}">{{ rec['priority'] }}</span>
+                    </td>
+                    <td>
+                        <div>{{ rec['description'] }}</div>
+                        {% if rec['water_level'] is not none %}
+                        <div class="cell-secondary">
+                            Reading: {{ "%.1f"|format(rec['water_level']) }}% | {{ "%.2f"|format(rec['flow_rate']) }} L/min ({{ rec['reading_source'] }})
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="cell-secondary">{{ rec['created_at'] }}</td>
+                    <td>
+                        {% if session.get('role') in ['admin', 'worker'] %}
+                        <form method="POST" action="{{ url_for('complete_maintenance', record_id=rec['id']) }}" class="maintenance-followup-form">
+                            <div class="form-row-2">
+                                <input
+                                    type="date"
+                                    name="inspection_date"
+                                    value="{{ rec['inspection_date'] or '' }}"
+                                    class="input-compact"
+                                    title="Inspection Date"
+                                >
+                                <select name="status" class="input-compact">
+                                    <option value="Completed">Completed</option>
+                                    <option value="Pending">Keep Pending</option>
+                                </select>
+                            </div>
+                            <input
+                                type="text"
+                                name="maintenance_activity"
+                                value="{{ rec['maintenance_activity'] or '' }}"
+                                placeholder="Maintenance activity (e.g., Desilting trap)"
+                                class="input-compact"
+                            >
+                            <div class="inline-complete-form">
+                                <input
+                                    type="text"
+                                    name="resolution_notes"
+                                    value="{{ rec['resolution_notes'] or '' }}"
+                                    placeholder="Inspection remarks..."
+                                    class="input-compact"
+                                >
+                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                            </div>
+                        </form>
+                        {% else %}
+                        <span class="muted">Pending Worker Action</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-cell">No pending maintenance tasks. All monitored households are clear.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card maintenance-section" data-section="completed">
+    <div class="card-header">
+        <div>
+            <h3>Completed Maintenance History</h3>
+            <p>Closed inspection logs, activities, and field resolution notes</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Household</th>
+                    <th>Issue Type</th>
+                    <th>Inspection Date &amp; Activity</th>
+                    <th>Remarks</th>
+                    <th>Completed By</th>
+                    <th>Completed At</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in completed_records %}
+                <tr>
+                    <td><strong>#M-{{ rec['id'] }}</strong></td>
+                    <td>
+                        <div class="cell-primary">{{ rec['house_id'] }} &bull; {{ rec['owner_name'] }}</div>
+                        <div class="cell-secondary">{{ rec['ward'] }}</div>
+                    </td>
+                    <td>
+                        <span class="status-badge status-normal">{{ rec['issue_type'] }} (Resolved)</span>
+                    </td>
+                    <td>
+                        <div class="cell-primary">{{ rec['maintenance_activity'] or 'Routine inspection' }}</div>
+                        <div class="cell-secondary">Date: {{ rec['inspection_date'] or 'Recorded on completion' }}</div>
+                    </td>
+                    <td>{{ rec['resolution_notes'] or 'Verified normal.' }}</td>
+                    <td>{{ rec['completed_by_name'] or 'Sanitation Team' }}</td>
+                    <td class="cell-secondary">{{ rec['completed_at'] }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-cell">No completed maintenance records yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

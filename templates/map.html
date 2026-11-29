@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Village Sanitation Map | {{ system_app_name }}{% endblock %}
+
+{% block head_extra %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+>
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">REAL-TIME VILLAGE SANITATION MAP &bull; SQLITE + OPENSTREETMAP</span>
+            <span class="eyebrow-muted">Live Database-Backed Coordinates Only</span>
+        </div>
+        <h2>Village Sanitation &amp; Complaint Map</h2>
+        <p class="page-subtitle">
+            Interactive OpenStreetMap view connected to SQLite household and complaint records. Only records with real coordinates are plotted.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <button type="button" id="map-center-btn" class="btn btn-secondary">Center Map</button>
+        <button type="button" id="map-refresh-btn" class="btn btn-secondary">Refresh Now</button>
+        {% if session.get('role') == 'resident' %}
+        <a href="{{ url_for('dashboard') }}#resident-report-card" class="btn btn-primary">Report Problem</a>
+        {% else %}
+        <a href="{{ url_for('complaints_portal') }}" class="btn btn-primary">Complaints Portal</a>
+        {% endif %}
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Data Integrity Policy:</strong> AQUAGUARD never invents random coordinates or automatically verifies complaints. Complaints without GPS coordinates are listed in the unmapped table below.
+</div>
+
+<!-- Live SQLite Summary KPIs -->
+<section class="kpi-grid" aria-label="Sanitation Map Summary">
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Registered Households</span>
+        <strong class="kpi-value" id="kpi-map-households">0</strong>
+        <span class="kpi-meta">From SQLite households</span>
+    </article>
+    <article class="kpi-card kpi-blue">
+        <span class="kpi-label">Mapped Complaints</span>
+        <strong class="kpi-value" id="kpi-map-complaints">0</strong>
+        <span class="kpi-meta">With valid coordinates</span>
+    </article>
+    <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Awaiting Verification</span>
+        <strong class="kpi-value text-red" id="kpi-map-awaiting">0</strong>
+        <span class="kpi-meta">Pending Panchayat review</span>
+    </article>
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Verified Complaints</span>
+        <strong class="kpi-value text-green" id="kpi-map-verified">0</strong>
+        <span class="kpi-meta">Evidence confirmed</span>
+    </article>
+    <article class="kpi-card kpi-blue">
+        <span class="kpi-label">Assigned Inspections</span>
+        <strong class="kpi-value" id="kpi-map-assigned">0</strong>
+        <span class="kpi-meta">Field worker assigned</span>
+    </article>
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Resolved Complaints</span>
+        <strong class="kpi-value text-green" id="kpi-map-resolved">0</strong>
+        <span class="kpi-meta">Completed &amp; closed</span>
+    </article>
+</section>
+
+<!-- Filters & Layer Controls -->
+<section class="card" style="margin-bottom: 1.25rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;" role="group" aria-label="Complaint Status Filters">
+            <button type="button" class="btn btn-sm btn-primary map-filter-btn" data-status="all">All Complaints</button>
+            <button type="button" class="btn btn-sm btn-secondary map-filter-btn" data-status="pending_verification">Pending Verification</button>
+            <button type="button" class="btn btn-sm btn-secondary map-filter-btn" data-status="verified">Verified</button>
+            <button type="button" class="btn btn-sm btn-secondary map-filter-btn" data-status="assigned">Assigned</button>
+            <button type="button" class="btn btn-sm btn-secondary map-filter-btn" data-status="in_progress">In Progress</button>
+            <button type="button" class="btn btn-sm btn-secondary map-filter-btn" data-status="resolved">Resolved</button>
+        </div>
+
+        <div style="display:flex; gap:1rem; align-items:center; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="toggle-households" checked> Show Households
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="toggle-complaints" checked> Show Complaints
+            </label>
+            <span id="map-poll-status" class="cell-secondary">Live sync: every 15s</span>
+        </div>
+    </div>
+</section>
+
+<!-- Map Canvas & Detail Drawer -->
+<section class="forms-grid-2" style="grid-template-columns: 1.6fr 1fr; align-items:start;">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Interactive OpenStreetMap View</h3>
+                <p>Click any marker to inspect live SQLite details{% if session.get('role') == 'admin' %} or click the map to pick coordinates{% endif %}</p>
+            </div>
+            <div class="map-legend">
+                <span class="legend-item"><span class="legend-dot dot-blue"></span> Household</span>
+                <span class="legend-item"><span class="legend-dot dot-red"></span> Pending / Unresolved</span>
+                <span class="legend-item"><span class="legend-dot dot-amber"></span> Verified / Assigned / In Progress</span>
+                <span class="legend-item"><span class="legend-dot dot-green"></span> Resolved</span>
+            </div>
+        </div>
+
+        <div id="sanitation-map" class="map-canvas" style="min-height: 430px;"></div>
+
+        <div id="map-empty-notice" class="disclaimer-box" style="display:none; margin-top:0.85rem;">
+            <strong>No mapped records yet:</strong> No households or complaints currently have GPS coordinates.
+            {% if session.get('role') == 'admin' %}
+            Use the Household Registration form on this page to add a household with coordinates.
+            {% else %}
+            Submit a complaint with optional GPS or manual location to track it.
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Live Detail & Action Panel -->
+    <div class="card" id="map-detail-panel">
+        <div class="card-header">
+            <div>
+                <h3 id="detail-panel-title">Marker Details</h3>
+                <p id="detail-panel-subtitle">Select a household or complaint marker on the map</p>
+            </div>
+        </div>
+        <div id="detail-panel-body">
+            <p class="cell-secondary">
+                Click any household or complaint pin on the map to inspect real-time records from SQLite.
+            </p>
+        </div>
+    </div>
+</section>
+
+{% if session.get('role') == 'admin' %}
+<!-- Admin Household Registration with Map Pin Pick -->
+<section class="card card-accent-green" style="margin-top: 1.25rem;">
+    <div class="card-header">
+        <div>
+            <h3>Register Household on Map</h3>
+            <p>Enter actual coordinates manually, capture GPS, or click on the map above after enabling Pick Mode</p>
+        </div>
+        <button type="button" id="toggle-pick-coords-btn" class="btn btn-sm btn-secondary">Pick Coordinates on Map</button>
+    </div>
+
+    <form id="map-household-form" class="stack-form">
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="mh-house-id">Unique Household ID *</label>
+                <input type="text" id="mh-house-id" name="house_id" placeholder="e.g., H010" required>
+            </div>
+            <div class="form-group">
+                <label for="mh-owner">Household Reference / Owner Name *</label>
+                <input type="text" id="mh-owner" name="owner_name" placeholder="e.g., K. Murugan" required>
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="mh-ward">Ward *</label>
+                <input type="text" id="mh-ward" name="ward" placeholder="e.g., Ward 1" required>
+            </div>
+            <div class="form-group">
+                <label for="mh-phone">Contact Phone (Optional)</label>
+                <input type="text" id="mh-phone" name="phone" placeholder="Optional phone number">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="mh-address">Address *</label>
+            <input type="text" id="mh-address" name="address" placeholder="e.g., 24 East Street, Periyar Nagar" required>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="mh-lat">Latitude *</label>
+                <input type="text" id="mh-lat" name="latitude" placeholder="e.g., 11.016800" required>
+            </div>
+            <div class="form-group">
+                <label for="mh-lng">Longitude *</label>
+                <input type="text" id="mh-lng" name="longitude" placeholder="e.g., 76.955800" required>
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="mh-source">Coordinate Source</label>
+                <select id="mh-source" name="coordinate_source">
+                    <option value="manual">Manual Entry / Map Pick</option>
+                    <option value="gps">GPS Capture</option>
+                </select>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end; gap:0.75rem;">
+                <button type="button" id="mh-gps-btn" class="btn btn-secondary">Use Current GPS</button>
+                <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:600; margin-bottom:0.4rem;">
+                    <input type="checkbox" id="mh-verified" name="coordinate_verified"> Coordinate Verified
+                </label>
+            </div>
+        </div>
+
+        <div id="mh-form-feedback" class="cell-secondary" style="margin-bottom:0.5rem;"></div>
+        <button type="submit" class="btn btn-primary">Register &amp; Plot Household</button>
+    </form>
+</section>
+{% endif %}
+
+<!-- Unmapped Complaints (No Coordinates) -->
+<section class="card" style="margin-top: 1.25rem;">
+    <div class="card-header">
+        <div>
+            <h3>Complaints Without Coordinates (<span id="unmapped-complaints-count">0</span>)</h3>
+            <p>Displayed without inventing map positions</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ref</th>
+                    <th>Category</th>
+                    <th>Location Description</th>
+                    <th>Verification</th>
+                    <th>Resolution</th>
+                </tr>
+            </thead>
+            <tbody id="unmapped-complaints-body">
+                <tr>
+                    <td colspan="5" class="empty-cell">Loading unmapped complaints...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script id="map-workers-json" type="application/json">
+[{% for w in workers %}{"id": {{ w['id'] }}, "name": {{ w['name'] | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/village_map.js') }}"></script>
+{% endblock %}

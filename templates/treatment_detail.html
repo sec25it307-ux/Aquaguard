@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Treatment Detail – {{ household['house_id'] }} | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 7 &bull; HOUSEHOLD TREATMENT LIFECYCLE</span>
+            <span class="eyebrow-muted">{{ household['house_id'] }} &bull; {{ household['ward'] }}</span>
+        </div>
+        <h2>{{ household['house_id'] }} – {{ household['owner_name'] }}</h2>
+        <p class="page-subtitle">
+            5-stage greywater treatment sequence, current stage status, last inspection dates, observations, and inspection history.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <a href="{{ url_for('treatment_lifecycle') }}" class="btn btn-secondary">All Households</a>
+        <a href="{{ url_for('filter_maintenance_detail', house_pk=household['id']) }}" class="btn btn-primary">Filter Maintenance</a>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Important Scope Notice:</strong> {{ disclaimer }}
+</div>
+
+<section class="treatment-stages-grid">
+    {% for st in stages %}
+    {% set st_cls = 'dot-active' if st['current_status'] == 'Active' else ('dot-maintenance' if st['current_status'] == 'Maintenance Required' else ('dot-inspection' if st['current_status'] == 'Under Inspection' else 'dot-inactive')) %}
+    <article class="stage-card">
+        <div class="stage-card-header">
+            <div class="stage-number-badge">{{ st['stage_number'] }}</div>
+            <div>
+                <h4>{{ st['stage_name'] }}</h4>
+                <span class="cell-secondary">{{ st['system_type'] or 'Standard' }}</span>
+            </div>
+        </div>
+
+        <p style="margin: 0.4rem 0; font-size: 0.88rem;">
+            <strong>{{ t('common.status', 'Status') }}:</strong>
+            <span class="stage-status-dot {{ st_cls }}" aria-hidden="true"></span>
+            {{ st['current_status'] }}
+        </p>
+        <p style="margin: 0.3rem 0; font-size: 0.84rem;" class="cell-secondary">
+            <strong>Last Inspection:</strong> {{ st['last_inspection_date'] or 'Not inspected yet' }}
+        </p>
+        <p style="margin: 0.3rem 0; font-size: 0.84rem;" class="cell-secondary">
+            <strong>Observations:</strong> {{ st['observations'] or 'No observations recorded.' }}
+        </p>
+
+        <details class="inspect-toggle">
+            <summary>Record Stage {{ st['stage_number'] }} Inspection</summary>
+            <form method="POST" action="{{ url_for('record_treatment_inspection', house_pk=household['id']) }}" class="inspect-form">
+                <input type="hidden" name="stage_number" value="{{ st['stage_number'] }}">
+                <div class="form-group">
+                    <label for="date-{{ st['stage_number'] }}">Inspection Date</label>
+                    <input type="date" id="date-{{ st['stage_number'] }}" name="inspection_date" required class="input-compact">
+                </div>
+                <div class="form-group">
+                    <label for="status-{{ st['stage_number'] }}">Stage Status</label>
+                    <select id="status-{{ st['stage_number'] }}" name="stage_status" class="input-compact">
+                        {% for sopt in treatment_statuses %}
+                        <option value="{{ sopt }}" {% if st['current_status'] == sopt %}selected{% endif %}>{{ sopt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="obs-{{ st['stage_number'] }}">Observations</label>
+                    <input type="text" id="obs-{{ st['stage_number'] }}" name="observations" placeholder="Visual condition, flow, odour..." class="input-compact">
+                </div>
+                <div class="form-group">
+                    <label for="act-{{ st['stage_number'] }}">Action Taken</label>
+                    <input type="text" id="act-{{ st['stage_number'] }}" name="action_taken" placeholder="Cleaned mesh, cleared outlet..." class="input-compact">
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">{{ t('common.save', 'Save Inspection') }}</button>
+            </form>
+        </details>
+    </article>
+    {% endfor %}
+</section>
+
+<section class="card" style="margin-top: 1.5rem;">
+    <div class="card-header">
+        <div>
+            <h3>Stage Maintenance &amp; Inspection History</h3>
+            <p>Chronological log of all treatment stage inspections recorded by sanitation staff</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>{{ t('common.date', 'Date') }}</th>
+                    <th>Stage</th>
+                    <th>{{ t('common.status', 'Status') }}</th>
+                    <th>Observations</th>
+                    <th>Action Taken</th>
+                    <th>Inspector</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ins in inspections %}
+                <tr>
+                    <td>{{ ins['inspection_date'] }}</td>
+                    <td><strong>Stage {{ ins['stage_number'] }}</strong> &ndash; {{ treatment_stage_names[ins['stage_number'] - 1] }}</td>
+                    <td>{{ ins['stage_status'] }}</td>
+                    <td>{{ ins['observations'] or '—' }}</td>
+                    <td>{{ ins['action_taken'] or '—' }}</td>
+                    <td class="cell-secondary">{{ ins['inspector_name'] or 'Staff' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="empty-cell">No treatment stage inspections recorded for this household yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

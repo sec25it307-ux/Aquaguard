@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Treatment Lifecycle | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 7 &bull; GREYWATER TREATMENT LIFECYCLE</span>
+            <span class="eyebrow-muted">5-Stage Household Treatment Tracking</span>
+        </div>
+        <h2>{{ t('heading.treatment', 'Household Greywater Treatment Lifecycle') }}</h2>
+        <p class="page-subtitle">
+            Track the 5-stage household greywater process: Collection, Preliminary Filtration, Treatment/Secondary Filtration, Storage, and Reuse/Disposal.
+        </p>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Important Scope Notice:</strong> {{ disclaimer }}
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Registered Households – Treatment Stage Overview</h3>
+            <p>Select a household to view stage-by-stage status, maintenance history, and record inspections</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>{{ t('common.household', 'Household') }}</th>
+                    <th>1. Collection</th>
+                    <th>2. Preliminary Filter</th>
+                    <th>3. Treatment</th>
+                    <th>4. Storage</th>
+                    <th>5. Reuse / Disposal</th>
+                    <th>{{ t('common.actions', 'Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in households %}
+                {% set info = lifecycle_summary.get(h['id']) %}
+                <tr>
+                    <td>
+                        <div class="cell-primary">{{ h['house_id'] }} &bull; {{ h['owner_name'] }}</div>
+                        <div class="cell-secondary">{{ h['ward'] }}</div>
+                    </td>
+                    {% for st in info['stages'] %}
+                    <td>
+                        {% set st_cls = 'dot-active' if st['current_status'] == 'Active' else ('dot-maintenance' if st['current_status'] == 'Maintenance Required' else ('dot-inspection' if st['current_status'] == 'Under Inspection' else 'dot-inactive')) %}
+                        <span class="stage-status-dot {{ st_cls }}" aria-hidden="true"></span>
+                        <span class="cell-secondary">{{ st['current_status'] }}</span>
+                    </td>
+                    {% endfor %}
+                    <td>
+                        <a href="{{ url_for('treatment_detail', house_pk=h['id']) }}" class="btn btn-sm btn-primary">
+                            View &amp; Inspect
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-cell">No households registered yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

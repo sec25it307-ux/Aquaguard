@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Complaint Verification | {{ system_app_name }}{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">PANCHAYAT COMPLAINT VERIFICATION</span>
+            <span class="eyebrow-muted">Evidence Review &amp; Field Inspection Workflow</span>
+        </div>
+        <h2>Panchayat Complaint Verification Dashboard</h2>
+        <p class="page-subtitle">
+            Review resident-submitted complaints, photographs, GPS/manual locations, and worker field inspection reports. Verification decisions require a remark and are logged in the audit trail.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <a href="{{ url_for('complaints_portal') }}" class="btn btn-secondary">Complaints &amp; Hotspots</a>
+    </div>
+</section>
+
+<section class="card card-accent-blue" style="margin-bottom: 1.25rem;">
+    <form method="GET" action="{{ url_for('panchayat_verification') }}" class="inline-update-form">
+        <label for="ver-status-filter">Filter by Status:</label>
+        <select id="ver-status-filter" name="status" class="input-compact">
+            <option value="">All Complaints</option>
+            {% for vs in verification_statuses %}
+            <option value="{{ vs }}" {% if status_filter == vs %}selected{% endif %}>{{ vs }}</option>
+            {% endfor %}
+            <option value="Resolved" {% if status_filter == 'Resolved' %}selected{% endif %}>Resolved</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        <a href="{{ url_for('panchayat_verification') }}" class="btn btn-sm btn-secondary">Reset</a>
+    </form>
+</section>
+
+{% for c in complaints %}
+{% set inspections = inspections_map.get(c['id'], []) %}
+{% set audits = audit_map.get(c['id'], []) %}
+<article class="card" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+        <div>
+            <h3>{{ c['complaint_code'] }} &bull; {{ c['category'] }}</h3>
+            <p>
+                Resident: <strong>{{ c['resident_name'] }}</strong>
+                {% if c['house_id'] %}&bull; Household: <strong>{{ c['house_id'] }}</strong> ({{ c['ward'] }}){% endif %}
+                &bull; Submitted: {{ c['created_at'] }}
+            </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <span class="status-badge">Verification: {{ c['verification_status'] or c['status'] }}</span>
+            <span class="status-badge">Resolution: {{ c['resolution_status'] or 'Open' }}</span>
+            <span class="priority-badge priority-{{ c['priority']|lower }}">{{ c['priority'] }}</span>
+        </div>
+    </div>
+
+    <div class="forms-grid-2">
+        <div>
+            <p><strong>Description:</strong> {{ c['description'] }}</p>
+            <p style="margin-top:0.5rem;">
+                <strong>Reported Location ({{ c['location_method']|upper if c['location_method'] else 'MANUAL' }}):</strong>
+                {{ c['location_text'] }}
+            </p>
+            {% if c['latitude'] is not none and c['longitude'] is not none %}
+            <p class="cell-secondary">GPS Coordinates: {{ "%.6f"|format(c['latitude']) }}, {{ "%.6f"|format(c['longitude']) }}</p>
+            <div class="verify-map-preview"
+                 data-lat="{{ c['latitude'] }}"
+                 data-lng="{{ c['longitude'] }}"
+                 data-label="{{ c['complaint_code'] }}: {{ c['location_text'] }}"
+                 style="height: 190px; margin-top: 0.5rem; border-radius: 8px; border: 1px solid #cbd5e1;"></div>
+            {% else %}
+            <p class="cell-secondary">No GPS coordinates shared. Refer to the manual location description above.</p>
+            {% endif %}
+
+            {% if c['verification_remark'] %}
+            <div class="disclaimer-box" style="margin-top: 0.75rem; margin-bottom: 0;">
+                <strong>Latest Panchayat Remark:</strong> {{ c['verification_remark'] }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div>
+            <p><strong>Submitted Photograph Evidence:</strong></p>
+            {% if c['photo_filename'] %}
+            <img src="{{ url_for('serve_complaint_photo', complaint_id=c['id'], kind='resident') }}"
+                 alt="Resident photograph for {{ c['complaint_code'] }}"
+                 style="max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: 0.4rem;">
+            <p class="cell-secondary" style="margin-top:0.25rem;">Note: Photographs are supporting evidence only and require Panchayat/worker verification.</p>
+            {% else %}
+            <p class="cell-secondary">No photograph uploaded by resident.</p>
+            {% endif %}
+
+            {% if inspections %}
+            <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0;">
+                <strong>Sanitation Worker Inspection Report(s):</strong>
+                {% for ins in inspections %}
+                <div class="feedback-item" style="margin-top: 0.4rem;">
+                    <div><strong>{{ ins['worker_name'] or 'Worker' }}</strong> &bull; {{ ins['inspection_datetime'] }}</div>
+                    <div>Stagnant Greywater Observed: <strong>{{ 'Yes' if ins['stagnant_greywater_observed'] else 'No' }}</strong></div>
+                    <div>Observations: {{ ins['observations'] }}</div>
+                    {% if ins['recommended_action'] %}
+                    <div>Recommended Action: {{ ins['recommended_action'] }}</div>
+                    {% endif %}
+                    {% if ins['photo_filename'] %}
+                    <img src="{{ url_for('serve_complaint_photo', complaint_id=c['id'], kind='inspection_' ~ ins['id']) }}"
+                         alt="Inspection photo for {{ c['complaint_code'] }}"
+                         style="max-width: 240px; max-height: 150px; border-radius: 6px; margin-top: 0.4rem; border: 1px solid #cbd5e1;">
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;" class="forms-grid-2">
+        <form method="POST" action="{{ url_for('assign_complaint', complaint_id=c['id']) }}" class="inline-update-form">
+            <input type="hidden" name="next_url" value="verification">
+            <label for="assign-w-{{ c['id'] }}"><strong>Assign Inspection:</strong></label>
+            <select id="assign-w-{{ c['id'] }}" name="assigned_worker_id" required class="input-compact">
+                <option value="">Select Worker</option>
+                {% for w in workers %}
+                <option value="{{ w['id'] }}" {% if c['assigned_worker_id'] == w['id'] %}selected{% endif %}>{{ w['name'] }}</option>
+                {% endfor %}
+            </select>
+            <select name="priority" class="input-compact" aria-label="Priority">
+                {% for p in priorities %}
+                <option value="{{ p }}" {% if c['priority'] == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-secondary">Assign Physical Inspection</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('panchayat_verification_decision', complaint_id=c['id']) }}" class="inline-update-form">
+            <label for="dec-{{ c['id'] }}"><strong>Decision:</strong></label>
+            <select id="dec-{{ c['id'] }}" name="decision" required class="input-compact">
+                <option value="Verified">Verify Complaint</option>
+                <option value="Not Verified">Reject as Not Verified</option>
+                <option value="More Information Required">Request More Information</option>
+                <option value="Resolved">Mark Resolved</option>
+            </select>
+            <input type="text" name="verification_remark" placeholder="Verification remark (required)..." class="input-compact" style="flex:1; min-width:180px;" aria-label="Verification remark">
+            <button type="submit" class="btn btn-sm btn-primary">Submit Decision</button>
+        </form>
+    </div>
+
+    {% if audits %}
+    <details class="inspect-toggle" style="margin-top: 0.75rem;">
+        <summary>Audit Trail ({{ audits|length }} events)</summary>
+        <ul style="margin: 0.5rem 0 0 1.25rem; font-size: 0.82rem;">
+            {% for a in audits %}
+            <li>
+                <strong>{{ a['action'] }}</strong> ({{ a['actor_role'] }} &bull; {{ a['actor_name'] or 'System' }})
+                at {{ a['created_at'] }}
+                {% if a['remark'] %} &ndash; <em>{{ a['remark'] }}</em>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+</article>
+{% else %}
+<div class="card">
+    <p class="empty-cell">No complaints match the selected filter.</p>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    if (!window.L) return;
+    document.querySelectorAll('.verify-map-preview').forEach(function(el) {
+        const lat = parseFloat(el.dataset.lat);
+        const lng = parseFloat(el.dataset.lng);
+        const label = el.dataset.label || 'Reported Location';
+        if (isNaN(lat) || isNaN(lng)) return;
+        const map = L.map(el).setView([lat, lng], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        L.marker([lat, lng]).addTo(map).bindPopup(label);
+    });
+})();
+</script>
+{% endblock %}

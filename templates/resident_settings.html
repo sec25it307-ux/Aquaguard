@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Citizen Settings | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">CITIZEN PREFERENCES</span>
+            <span class="eyebrow-muted">{{ user['name'] }} ({{ user['username'] }})</span>
+        </div>
+        <h2>{{ 'மொழி மற்றும் உதவி அமைப்புகள்' if current_lang == 'ta' else 'Language & Guide Settings' }}</h2>
+        <p class="page-subtitle">
+            {{ 'உங்கள் விருப்ப மொழியை மாற்றலாம் அல்லது AQUAGUARD வழிகாட்டியை மீண்டும் பார்க்கலாம். உங்கள் புகார் பதிவுகள் பாதுகாப்பாக இருக்கும்.' if current_lang == 'ta' else 'Change your preferred language or replay the AQUAGUARD step-by-step guide anytime without losing your complaint records.' }}
+        </p>
+    </div>
+</section>
+
+<section class="forms-grid-2">
+    <div class="card card-accent-green">
+        <div class="card-header">
+            <div>
+                <h3>{{ 'மொழி தேர்வு' if current_lang == 'ta' else 'Language Preference' }}</h3>
+                <p>{{ 'எப்போது வேண்டுமானாலும் தமிழ் அல்லது ஆங்கிலத்திற்கு மாறலாம்' if current_lang == 'ta' else 'Switch between Tamil and English anytime' }}</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('resident_settings') }}" class="stack-form">
+            <div class="form-group">
+                <label for="res-lang-select">{{ 'மொழி' if current_lang == 'ta' else 'Preferred Language' }}</label>
+                <select id="res-lang-select" name="preferred_language">
+                    {% for code, info in supported_languages.items() %}
+                    <option value="{{ code }}" {% if user['preferred_language'] == code %}selected{% endif %}>
+                        {{ info['native'] }} ({{ info['name'] }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">{{ t('common.save', 'Save Language') }}</button>
+        </form>
+    </div>
+
+    <div class="card card-accent-blue">
+        <div class="card-header">
+            <div>
+                <h3>{{ 'உதவி / வழிகாட்டி' if current_lang == 'ta' else 'Help / How to Use AQUAGUARD' }}</h3>
+                <p>{{ '5-படி அனிமேஷன் மற்றும் குரல் வழிகாட்டியை மீண்டும் பார்க்கவும்' if current_lang == 'ta' else 'Replay the 5-step animated and voice-guided citizen tutorial' }}</p>
+            </div>
+        </div>
+        <a href="{{ url_for('onboarding', replay=1) }}" class="btn btn-primary">
+            {{ 'வழிகாட்டியை மீண்டும் பார்' if current_lang == 'ta' else 'Replay How to Use AQUAGUARD' }}
+        </a>
+    </div>
+</section>
+{% endblock %}

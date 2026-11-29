@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Filter Maintenance | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 7 &bull; FILTER MAINTENANCE TRACKING</span>
+            <span class="eyebrow-muted">Configured Interval: Every {{ interval_days }} Days</span>
+        </div>
+        <h2>{{ t('heading.filter', 'Filter Maintenance Tracking') }}</h2>
+        <p class="page-subtitle">
+            Monitor household greywater filter inspection status, replacement needs, and next scheduled inspection dates.
+        </p>
+    </div>
+</section>
+
+<div class="disclaimer-box warning">
+    <strong>Sensor &amp; Filter Notice:</strong> {{ disclaimer }}
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Household Filter Maintenance Status</h3>
+            <p>Status categories: Up to Date, Inspection Due, Maintenance Required, Replacement Recommended</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>{{ t('common.household', 'Household') }}</th>
+                    <th>Last Inspection</th>
+                    <th>Filter Condition</th>
+                    <th>Maintenance Status</th>
+                    <th>Next Inspection Due</th>
+                    <th>{{ t('common.actions', 'Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in households %}
+                {% set rec = summary.get(h['id']) %}
+                <tr>
+                    <td>
+                        <div class="cell-primary">{{ h['house_id'] }} &bull; {{ h['owner_name'] }}</div>
+                        <div class="cell-secondary">{{ h['ward'] }}</div>
+                    </td>
+                    {% if rec %}
+                    <td>{{ rec['inspection_date'] }}</td>
+                    <td>{{ rec['filter_condition'] }}</td>
+                    <td>
+                        {% set status_label = 'Replacement Recommended' if rec['replacement_required'] else filter_status_labels.get(rec['filter_condition'], 'Inspection Due') %}
+                        {% set badge_cls = 'badge-replace' if (rec['replacement_required'] or rec['filter_condition'] == 'Requires Replacement') else ('badge-poor' if rec['filter_condition'] == 'Poor' else ('badge-fair' if rec['filter_condition'] == 'Fair' else 'badge-good')) %}
+                        <span class="status-badge {{ badge_cls }}">{{ status_label }}</span>
+                    </td>
+                    <td>{{ rec['next_inspection_date'] or 'Not set' }}</td>
+                    {% else %}
+                    <td class="cell-secondary">Never inspected</td>
+                    <td class="cell-secondary">—</td>
+                    <td><span class="status-badge badge-fair">Inspection Due</span></td>
+                    <td class="cell-secondary">—</td>
+                    {% endif %}
+                    <td>
+                        <a href="{{ url_for('filter_maintenance_detail', house_pk=h['id']) }}" class="btn btn-sm btn-primary">
+                            Record / History
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="empty-cell">No households registered.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

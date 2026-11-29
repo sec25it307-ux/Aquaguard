@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Demonstration Mode | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 8 &bull; PRODUCT PRESENTATION &amp; DEMO MODE</span>
+            <span class="eyebrow-muted">Isolated DEMO-* Sandbox</span>
+        </div>
+        <h2>{{ t('heading.demo', 'Product Presentation & Demonstration Mode') }}</h2>
+        <p class="page-subtitle">
+            Create isolated sample households (<code>DEMO-001</code>, <code>DEMO-002</code>), simulated sensor readings, example complaints, hotspot reports, filter checks, and maintenance schedules for live evaluations.
+        </p>
+    </div>
+</section>
+
+<div class="demo-warning-banner">
+    <strong>Strict Data Isolation Guarantee:</strong> Demonstration records are strictly prefixed with <code>DEMO-</code> and are excluded from the Healthy Village Impact Dashboard and Management Insights. Resetting demonstration data deletes <strong>only</strong> <code>DEMO-*</code> records and never touches real village households.
+</div>
+
+<section class="forms-grid-2">
+    <div class="card card-accent-blue">
+        <div class="card-header">
+            <div>
+                <h3>Demonstration Environment Controls</h3>
+                <p>Current status of isolated demo records</p>
+            </div>
+        </div>
+        <p style="font-size: 0.92rem; margin-bottom: 0.75rem;">
+            <strong>Active Demo Households:</strong> {{ demo_households|length }}<br>
+            <strong>Simulated Demo Readings:</strong> {{ demo_readings }}
+        </p>
+        {% if demo_households %}
+        <ul style="margin: 0 0 1rem 1.25rem; font-size: 0.88rem;">
+            {% for dh in demo_households %}
+            <li><strong>{{ dh['house_id'] }}</strong> &ndash; {{ dh['owner_name'] }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            <form method="POST" action="{{ url_for('demo_create') }}">
+                <button type="submit" class="btn btn-primary">Create Sample Demo Data</button>
+            </form>
+            <form method="POST" action="{{ url_for('demo_reset') }}" onsubmit="return confirm('Remove only DEMO-* demonstration records? Real village records will not be affected.');">
+                <button type="submit" class="btn btn-secondary">Reset Demo Data Only</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card card-accent-green">
+        <div class="card-header">
+            <div>
+                <h3>Evaluation Walkthrough Guide</h3>
+                <p>Step-by-step demonstration across all 3 user roles and hardware flow</p>
+            </div>
+        </div>
+        <ol style="margin: 0 0 0 1.25rem; line-height: 1.65; font-size: 0.88rem;">
+            <li><strong>Resident Experience:</strong> Sign in as <code>resident</code> / <code>resident123</code> &rarr; View household readings, submit a greywater complaint or potential mosquito-risk hotspot, view hygiene reminders &amp; awareness posts, and submit feedback.</li>
+            <li><strong>Sanitation Worker Experience:</strong> Sign in as <code>worker</code> / <code>worker123</code> &rarr; Inspect 5-stage treatment lifecycle, record filter maintenance, accept/schedule smart recommendations, complete scheduled tasks, and update complaint/hotspot status.</li>
+            <li><strong>Panchayat Administrator Experience:</strong> Sign in as <code>admin</code> / <code>admin123</code> &rarr; Register households &amp; ESP32 devices, run the rule-based recommendation engine, schedule inspections, review Impact Dashboard &amp; Insights, and export CSVs.</li>
+            <li><strong>Hardware-to-Software Data Flow:</strong> ESP32 sends JSON telemetry via <code>POST /api/iot/sensor-data</code> with <code>X-Device-Key</code> (tagged <code>ESP32_HARDWARE</code>), or run <code>python scripts/simulate_esp32.py</code> / web simulator (tagged <code>SIMULATED</code>).</li>
+        </ol>
+    </div>
+</section>
+{% endblock %}

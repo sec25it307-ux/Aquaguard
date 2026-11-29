@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}System Settings &amp; Data Management | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 8 &bull; SYSTEM ADMINISTRATION &amp; DATA MANAGEMENT</span>
+            <span class="eyebrow-muted">Administrator Only</span>
+        </div>
+        <h2>{{ t('heading.settings', 'System Settings & Data Management') }}</h2>
+        <p class="page-subtitle">
+            Configure Panchayat identity, sensor alert thresholds, filter inspection intervals, notification preferences, default language, and database backups.
+        </p>
+    </div>
+</section>
+
+<form method="POST" action="{{ url_for('system_settings_page') }}">
+    <section class="settings-section">
+        <h3>1. Panchayat &amp; Application Configuration</h3>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="set-village">Village / Panchayat Name</label>
+                <input type="text" id="set-village" name="village_name" value="{{ settings['village_name'] }}" required>
+            </div>
+            <div class="form-group">
+                <label for="set-app">Application Name</label>
+                <input type="text" id="set-app" name="app_name" value="{{ settings['app_name'] }}" required>
+            </div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="set-lang">Default Language</label>
+                <select id="set-lang" name="default_language">
+                    <option value="en" {% if settings['default_language'] == 'en' %}selected{% endif %}>English (EN)</option>
+                    <option value="ta" {% if settings['default_language'] == 'ta' %}selected{% endif %}>Tamil (தமிழ்)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="set-interval">Filter Inspection Interval (Days)</label>
+                <input type="number" id="set-interval" name="filter_inspection_interval_days" min="1" max="365" value="{{ settings['filter_inspection_interval_days'] }}" required>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <h3>2. Sensor Alert Thresholds</h3>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="set-high">High Water Level Threshold (%)</label>
+                <input type="number" step="0.1" id="set-high" name="high_water_level_pct" value="{{ thresholds['high_water_level_pct'] }}" required>
+            </div>
+            <div class="form-group">
+                <label for="set-noflow">No-Flow Threshold (L/min)</label>
+                <input type="number" step="0.01" id="set-noflow" name="no_flow_lpm" value="{{ thresholds['no_flow_lpm'] }}" required>
+            </div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="set-lowratio">Low-Flow Ratio (vs. 2-reading average)</label>
+                <input type="number" step="0.05" id="set-lowratio" name="low_flow_ratio" value="{{ thresholds['low_flow_ratio'] }}" required>
+            </div>
+            <div class="form-group">
+                <label for="set-offline">Device Offline Timeout (Minutes)</label>
+                <input type="number" id="set-offline" name="offline_minutes" min="1" value="{{ thresholds['offline_minutes'] }}" required>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <h3>3. Notification Preferences</h3>
+        <div class="form-group" style="flex-direction: row; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" id="set-nw" name="enable_worker_notifications" value="1" {% if settings['enable_worker_notifications'] %}checked{% endif %}>
+            <label for="set-nw" style="margin: 0;">Enable automated alerts &amp; assignment notifications for Sanitation Workers</label>
+        </div>
+        <div class="form-group" style="flex-direction: row; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" id="set-nr" name="enable_resident_notifications" value="1" {% if settings['enable_resident_notifications'] %}checked{% endif %}>
+            <label for="set-nr" style="margin: 0;">Enable complaint &amp; household alert notifications for Village Residents</label>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top: 0.75rem;">{{ t('common.save', 'Save System Settings') }}</button>
+    </section>
+</form>
+
+<section class="settings-section">
+    <h3>4. Database Backup, CSV Exports &amp; Restoration Guidance</h3>
+    <div style="display:flex; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+        <a href="{{ url_for('admin_backup') }}" class="btn btn-primary">Create Local Backup (.backup)</a>
+        <a href="{{ url_for('admin_backup_download') }}" class="btn btn-secondary">Download SQLite Backup (.db)</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='complaints') }}" class="btn btn-secondary">Export Complaints CSV</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='sensor_readings') }}" class="btn btn-secondary">Export Sensor CSV</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='maintenance') }}" class="btn btn-secondary">Export Maintenance CSV</a>
+        <a href="{{ url_for('export_analytics_csv', report_type='hotspots') }}" class="btn btn-secondary">Export Hotspots CSV</a>
+    </div>
+
+    <div class="disclaimer-box warning" style="margin-bottom: 0;">
+        <strong>Safe Database Restoration Procedure:</strong>
+        <ol style="margin: 0.5rem 0 0 1.25rem; line-height: 1.6;">
+            <li>Stop the running Flask / Waitress server before restoring so no active write transactions occur.</li>
+            <li>Back up the current <code>database/aquaguard.db</code> file before replacing it so existing village data is never accidentally overwritten.</li>
+            <li>Confirm you are restoring the intended verified backup file, then copy it to <code>database/aquaguard.db</code>.</li>
+            <li>Restart the server; AQUAGUARD will automatically verify schema integrity on startup.</li>
+        </ol>
+    </div>
+</section>
+{% endblock %}

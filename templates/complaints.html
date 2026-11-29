@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+
+{% block title %}Complaints &amp; Hotspots | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 3 &bull; COMMUNITY REPORTING &amp; TASK ASSIGNMENT</span>
+            <span class="eyebrow-muted">Panchayat Sanitation Workflow</span>
+        </div>
+        <h2>Household Complaints &amp; Potential Mosquito-Risk Hotspots</h2>
+        <p class="page-subtitle">
+            Submit greywater complaints, report stagnant-water areas requiring inspection, assign sanitation workers, and track resolution progress.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <a href="{{ url_for('sanitation_map') }}" class="btn btn-secondary">Open Sanitation Map</a>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Inspection Notice:</strong> "Potential Mosquito-Risk Hotspots" are citizen or worker reports of stagnant wastewater conditions requiring manual field inspection. AQUAGUARD does not automatically detect mosquitoes or confirm breeding sites.
+</div>
+
+{% if session.get('role') in ['resident', 'worker', 'admin'] %}
+<section class="forms-grid-2">
+    {% if session.get('role') == 'resident' %}
+    <div class="card card-accent-green">
+        <div class="card-header">
+            <div>
+                <h3>Submit Household Complaint</h3>
+                <p>Report stagnant greywater, overflow, blockage, or improper disposal</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('submit_complaint') }}" enctype="multipart/form-data" class="stack-form">
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="cmp-category">Complaint Category *</label>
+                    <select id="cmp-category" name="category" required>
+                        {% for cat in complaint_categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="cmp-household">Linked Household</label>
+                    <select id="cmp-household" name="household_id">
+                        <option value="">-- Optional --</option>
+                        {% for h in households %}
+                        <option value="{{ h['id'] }}" {% if session.get('household_id') == h['id'] %}selected{% endif %}>
+                            {{ h['house_id'] }} &ndash; {{ h['owner_name'] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="cmp-location">Household / Location Details *</label>
+                <input type="text" id="cmp-location" name="location_text" placeholder="e.g., 14 North Street, Ward 1" required maxlength="180">
+            </div>
+
+            <div class="form-group">
+                <label for="cmp-description">Short Description *</label>
+                <textarea id="cmp-description" name="description" rows="3" placeholder="Describe the greywater issue observed..." required maxlength="500"></textarea>
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="cmp-lat">Latitude (Optional GPS)</label>
+                    <input type="text" id="cmp-lat" name="latitude" placeholder="Leave blank if unavailable">
+                </div>
+                <div class="form-group">
+                    <label for="cmp-lng">Longitude (Optional GPS)</label>
+                    <input type="text" id="cmp-lng" name="longitude" placeholder="Leave blank if unavailable">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="cmp-photo">Photograph Evidence (Optional, JPG/JPEG/PNG, max 5 MB)</label>
+                <input type="file" id="cmp-photo" name="photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Submit Complaint</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="card card-accent-blue">
+        <div class="card-header">
+            <div>
+                <h3>Report Potential Mosquito-Risk Hotspot</h3>
+                <p>Flag stagnant wastewater locations requiring sanitation inspection</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('submit_hotspot') }}" class="stack-form">
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="hsp-condition">Observed Condition *</label>
+                    <select id="hsp-condition" name="observed_condition" required>
+                        {% for cond in hotspot_conditions %}
+                        <option value="{{ cond }}">{{ cond }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="hsp-household">Nearby Household (Optional)</label>
+                    <select id="hsp-household" name="household_id">
+                        <option value="">-- Public / Street Area --</option>
+                        {% for h in households %}
+                        <option value="{{ h['id'] }}">{{ h['house_id'] }} &ndash; {{ h['owner_name'] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="hsp-location">Location Description *</label>
+                <input type="text" id="hsp-location" name="location_text" placeholder="e.g., Behind Ward 1 Anganwadi Drain" required maxlength="180">
+            </div>
+
+            <div class="form-group">
+                <label for="hsp-description">Observation Description *</label>
+                <textarea id="hsp-description" name="description" rows="3" placeholder="Describe the stagnant water condition..." required maxlength="500"></textarea>
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="hsp-lat">Latitude (Optional GPS)</label>
+                    <input type="text" id="hsp-lat" name="latitude" placeholder="Leave blank if unavailable">
+                </div>
+                <div class="form-group">
+                    <label for="hsp-lng">Longitude (Optional GPS)</label>
+                    <input type="text" id="hsp-lng" name="longitude" placeholder="Leave blank if unavailable">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Submit Hotspot Report</button>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+<section class="card" id="my-complaints-section">
+    <div class="card-header">
+        <div>
+            <h3>
+                {% if session.get('role') == 'resident' %}
+                    {{ t('citizen.my_complaints_title', 'My Complaints') }} ({{ complaints|length }})
+                {% else %}
+                    Household Complaints Queue ({{ complaints|length }})
+                {% endif %}
+            </h3>
+            <p>
+                {% if session.get('role') == 'resident' %}
+                    {{ t('citizen.my_complaints_subtitle', 'Track the status of your submitted complaints') }}
+                {% elif session.get('role') == 'worker' %}
+                    Complaints assigned to you for field resolution
+                {% else %}
+                    All village complaints &mdash; assign sanitation workers, set priorities, and verify completion
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID &amp; Date</th>
+                    <th>Resident / Location</th>
+                    <th>Category &amp; Description</th>
+                    <th>Priority</th>
+                    <th>Status &amp; Worker</th>
+                    {% if session.get('role') in ['admin', 'worker'] %}
+                    <th>Actions</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in complaints %}
+                <tr data-complaint-code="{{ c['complaint_code'] }}">
+                    <td>
+                        <strong>{{ c['complaint_code'] }}</strong>
+                        <div class="cell-secondary">{{ c['created_at'] }}</div>
+                    </td>
+                    <td>
+                        <div class="cell-primary">{{ c['resident_name'] }}</div>
+                        <div class="cell-secondary">{{ c['location_text'] }}</div>
+                        {% if c['house_id'] %}
+                        <div class="cell-secondary">Household: {{ c['house_id'] }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="cell-primary">{{ c['category'] }}</div>
+                        <div>{{ c['description'] }}</div>
+                        {% if c['worker_remarks'] %}
+                        <div class="cell-secondary"><strong>Remarks:</strong> {{ c['worker_remarks'] }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="priority-badge priority-{{ c['priority']|lower }}">{{ c['priority'] }}</span>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ c['status']|lower|replace(' ', '-') }}">{{ c['status'] }}</span>
+                        <div class="cell-secondary">
+                            Worker: {{ c['assigned_worker_name'] or 'Unassigned' }}
+                        </div>
+                        {% if c['status'] == 'Resolved' %}
+                        <div class="cell-secondary">
+                            {% if c['admin_reviewed'] %}Verified by Admin{% else %}Pending Admin Review{% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+                    {% if session.get('role') in ['admin', 'worker'] %}
+                    <td>
+                        {% if session.get('role') == 'admin' %}
+                        <form method="POST" action="{{ url_for('assign_complaint', complaint_id=c['id']) }}" class="compact-action-form">
+                            <select name="assigned_worker_id" required class="input-compact">
+                                <option value="">Assign Worker...</option>
+                                {% for w in workers %}
+                                <option value="{{ w['id'] }}" {% if c['assigned_worker_id'] == w['id'] %}selected{% endif %}>{{ w['name'] }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="priority" class="input-compact">
+                                {% for p in priorities %}
+                                <option value="{{ p }}" {% if c['priority'] == p %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-xs btn-secondary">Assign</button>
+                        </form>
+                        {% if c['status'] == 'Resolved' and not c['admin_reviewed'] %}
+                        <form method="POST" action="{{ url_for('admin_review_complaint', complaint_id=c['id']) }}" style="margin-top:0.35rem;">
+                            <button type="submit" class="btn btn-xs btn-primary">Verify Resolution</button>
+                        </form>
+                        {% endif %}
+                        {% endif %}
+
+                        {% if session.get('role') == 'worker' %}
+                        <form method="POST" action="{{ url_for('worker_update_complaint', complaint_id=c['id']) }}" class="compact-action-form">
+                            <select name="status" class="input-compact">
+                                {% for st in complaint_statuses %}
+                                <option value="{{ st }}" {% if c['status'] == st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="worker_remarks" value="{{ c['worker_remarks'] or '' }}" placeholder="Inspection remarks..." class="input-compact">
+                            <button type="submit" class="btn btn-xs btn-primary">Update</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="empty-cell">No complaints recorded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Potential Mosquito-Risk Hotspot Reports ({{ hotspots|length }})</h3>
+            <p>Areas reported for stagnant wastewater inspection (not confirmed breeding sites)</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID &amp; Date</th>
+                    <th>Reporter / Location</th>
+                    <th>Observed Condition &amp; Description</th>
+                    <th>Priority</th>
+                    <th>Inspection Status</th>
+                    {% if session.get('role') in ['admin', 'worker'] %}
+                    <th>Actions</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for hs in hotspots %}
+                <tr>
+                    <td>
+                        <strong>{{ hs['hotspot_code'] }}</strong>
+                        <div class="cell-secondary">{{ hs['created_at'] }}</div>
+                    </td>
+                    <td>
+                        <div class="cell-primary">{{ hs['reporter_name'] }}</div>
+                        <div class="cell-secondary">{{ hs['location_text'] }}</div>
+                    </td>
+                    <td>
+                        <div class="cell-primary">{{ hs['observed_condition'] }}</div>
+                        <div>{{ hs['description'] }}</div>
+                        {% if hs['inspection_remarks'] %}
+                        <div class="cell-secondary"><strong>Inspection Remarks:</strong> {{ hs['inspection_remarks'] }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="priority-badge priority-{{ hs['priority']|lower }}">{{ hs['priority'] }}</span>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ hs['inspection_status']|lower|replace(' ', '-') }}">
+                            {{ hs['inspection_status'] }}
+                        </span>
+                        <div class="cell-secondary">Worker: {{ hs['assigned_worker_name'] or 'Unassigned' }}</div>
+                        {% if hs['inspection_status'] == 'Resolved' %}
+                        <div class="cell-secondary">
+                            {% if hs['admin_reviewed'] %}Verified by Admin{% else %}Pending Admin Review{% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+                    {% if session.get('role') in ['admin', 'worker'] %}
+                    <td>
+                        {% if session.get('role') == 'admin' %}
+                        <form method="POST" action="{{ url_for('assign_hotspot', hotspot_id=hs['id']) }}" class="compact-action-form">
+                            <select name="assigned_worker_id" required class="input-compact">
+                                <option value="">Assign Worker...</option>
+                                {% for w in workers %}
+                                <option value="{{ w['id'] }}" {% if hs['assigned_worker_id'] == w['id'] %}selected{% endif %}>{{ w['name'] }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="priority" class="input-compact">
+                                {% for p in priorities %}
+                                <option value="{{ p }}" {% if hs['priority'] == p %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-xs btn-secondary">Assign</button>
+                        </form>
+                        {% if hs['inspection_status'] == 'Resolved' and not hs['admin_reviewed'] %}
+                        <form method="POST" action="{{ url_for('admin_review_hotspot', hotspot_id=hs['id']) }}" style="margin-top:0.35rem;">
+                            <button type="submit" class="btn btn-xs btn-primary">Verify Resolution</button>
+                        </form>
+                        {% endif %}
+                        {% endif %}
+
+                        {% if session.get('role') == 'worker' %}
+                        <form method="POST" action="{{ url_for('worker_update_hotspot', hotspot_id=hs['id']) }}" class="compact-action-form">
+                            <select name="inspection_status" class="input-compact">
+                                {% for st in hotspot_statuses %}
+                                <option value="{{ st }}" {% if hs['inspection_status'] == st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="inspection_remarks" value="{{ hs['inspection_remarks'] or '' }}" placeholder="Inspection remarks..." class="input-compact">
+                            <button type="submit" class="btn btn-xs btn-primary">Update</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="empty-cell">No potential mosquito-risk hotspot reports submitted yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

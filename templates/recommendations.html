@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Maintenance Recommendations | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 7 &bull; RULE-BASED MAINTENANCE INTELLIGENCE</span>
+            <span class="eyebrow-muted">Explainable Rules &bull; No Fabricated Predictions</span>
+        </div>
+        <h2>{{ t('heading.recommendations', 'Smart Maintenance Recommendations') }}</h2>
+        <p class="page-subtitle">
+            Explainable recommendations generated from water-level history, flow-rate trends, device communication, filter due dates, and maintenance records.
+        </p>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>How Recommendations Work:</strong> Every recommendation is triggered by transparent, deterministic rules (repeated high water levels, low/no-flow trends, 48h sensor silence, 90-day maintenance gap, 14-day overdue pending tasks, or due filter inspections). They indicate inspection needs and do not confirm physical blockage.
+</div>
+
+{% if role == 'admin' %}
+<section class="card card-accent-blue">
+    <div class="card-header">
+        <div>
+            <h3>Run Rule-Based Recommendation Engine</h3>
+            <p>Evaluate all households or a specific household against current database records</p>
+        </div>
+    </div>
+    <form method="POST" action="{{ url_for('generate_recommendations') }}" class="inline-update-form">
+        <label for="rec-house-select">Target Household:</label>
+        <select id="rec-house-select" name="household_id" class="input-compact">
+            <option value="">All Registered Households</option>
+            {% for h in households %}
+            <option value="{{ h['id'] }}">{{ h['house_id'] }} &ndash; {{ h['owner_name'] }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Run Rule Engine</button>
+    </form>
+</section>
+{% endif %}
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Maintenance Recommendations</h3>
+            <p>Sanitation workers can mark recommendations as Accepted, Inspection Scheduled, Completed, or Not Required</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>{{ t('common.household', 'Household') }}</th>
+                    <th>Rule &amp; Reason</th>
+                    <th>Supporting Observations</th>
+                    <th>Recommended Action</th>
+                    <th>Date Generated</th>
+                    <th>{{ t('common.status', 'Status') }}</th>
+                    <th>Worker Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in recommendations %}
+                {% set st_slug = rec['status']|lower|replace(' ', '-') %}
+                <tr>
+                    <td>
+                        <div class="cell-primary">{{ rec['house_id'] }}</div>
+                        <div class="cell-secondary">{{ rec['owner_name'] }} &bull; {{ rec['ward'] }}</div>
+                    </td>
+                    <td>
+                        <div><strong>{{ rec['rule_name'] }}</strong></div>
+                        <div class="cell-secondary">{{ rec['reason'] }}</div>
+                    </td>
+                    <td class="cell-secondary">{{ rec['supporting_data'] or '—' }}</td>
+                    <td>{{ rec['recommended_action'] }}</td>
+                    <td class="cell-secondary">{{ rec['generated_at'] }}</td>
+                    <td>
+                        <span class="status-badge badge-{{ st_slug }}">{{ rec['status'] }}</span>
+                        {% if rec['worker_notes'] %}
+                        <div class="cell-secondary" style="margin-top:0.25rem;">Note: {{ rec['worker_notes'] }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <form method="POST" action="{{ url_for('update_recommendation', rec_id=rec['id']) }}" class="inline-update-form">
+                            <select name="status" aria-label="Recommendation status for {{ rec['house_id'] }}" class="input-compact">
+                                {% for opt in ['Accepted', 'Inspection Scheduled', 'Completed', 'Not Required', 'Open'] %}
+                                <option value="{{ opt }}" {% if rec['status'] == opt %}selected{% endif %}>{{ opt }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="worker_notes" value="{{ rec['worker_notes'] or '' }}" placeholder="Worker notes..." class="input-compact" aria-label="Worker notes">
+                            <button type="submit" class="btn btn-sm btn-primary">{{ t('common.save', 'Update') }}</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-cell">No maintenance recommendations generated yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

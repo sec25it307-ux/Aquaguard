@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="login-wrapper">
+    <div class="login-hero">
+        <span class="hero-pill">GOVERNMENT SANITATION TECHNOLOGY PLATFORM</span>
+        <h2>Cleaner Greywater.<br>Healthier Rural Communities.</h2>
+        <p class="hero-desc">
+            AQUAGUARD enables Panchayat Administrators, Sanitation Workers, and Village Residents
+            to monitor household greywater tank levels, discharge flow rates, automated anomaly
+            alerts, and field maintenance inspections from one unified portal.
+        </p>
+
+        <div class="hero-feature-grid">
+            <div class="feature-item">
+                <strong>Role-Based Governance</strong>
+                <span>Dedicated access controls for Administrators, Workers, and Residents.</span>
+            </div>
+            <div class="feature-item">
+                <strong>Automated Anomaly Alerts</strong>
+                <span>Detects High Water Level, Low Flow, and No Flow conditions in real time.</span>
+            </div>
+            <div class="feature-item">
+                <strong>Maintenance Tracking</strong>
+                <span>Auto-generates non-duplicate inspection tasks for sanitation teams.</span>
+            </div>
+            <div class="feature-item">
+                <strong>ESP32-Ready Architecture</strong>
+                <span>REST API prepared for future IoT telemetry separate from simulated inputs.</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="login-card">
+        <div class="login-card-header">
+            <h3>Portal Sign In</h3>
+            <p>Enter your assigned credentials to access AQUAGUARD.</p>
+        </div>
+
+        <div style="text-align:center; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid #e2e8f0;">
+            <span style="font-size:0.85rem; color:#64748b; margin-right:0.5rem;">Language / மொழி:</span>
+            <a href="{{ url_for('set_language', lang='en') }}" style="font-weight:700; color:#14532d; text-decoration:none; margin:0 0.4rem;" aria-label="Switch to English">English</a>
+            <span style="color:#94a3b8;">|</span>
+            <a href="{{ url_for('set_language', lang='ta') }}" style="font-weight:700; color:#14532d; text-decoration:none; margin:0 0.4rem;" aria-label="Switch to Tamil">தமிழ்</a>
+        </div>
+
+        <form method="POST" action="{{ url_for('login') }}" class="stack-form">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    placeholder="e.g., admin, worker, or resident"
+                    autocomplete="username"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter password"
+                    autocomplete="current-password"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Sign In to Portal</button>
+        </form>
+
+        <div style="text-align:center; margin-top:0.85rem;">
+            <a href="{{ url_for('onboarding') }}" class="btn btn-secondary btn-block" style="display:inline-block; text-decoration:none;">
+                {{ 'புதியவரா? வழிகாட்டியைப் பார்க்கவும் (தமிழ் / English)' if current_lang == 'ta' else 'First time here? View Citizen Guide (English / தமிழ்)' }}
+            </a>
+        </div>
+
+        <div class="demo-credentials">
+            <div class="demo-header">
+                <strong>Demonstration Accounts</strong>
+                <span>Click any role to auto-fill</span>
+            </div>
+            <div class="demo-list">
+                <button type="button" class="demo-btn" data-user="admin" data-pass="admin123">
+                    <span class="demo-role">Panchayat Administrator</span>
+                    <code>admin / admin123</code>
+                </button>
+                <button type="button" class="demo-btn" data-user="worker" data-pass="worker123">
+                    <span class="demo-role">Sanitation Worker</span>
+                    <code>worker / worker123</code>
+                </button>
+                <button type="button" class="demo-btn" data-user="resident" data-pass="resident123">
+                    <span class="demo-role">Village Resident (H001)</span>
+                    <code>resident / resident123</code>
+                </button>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

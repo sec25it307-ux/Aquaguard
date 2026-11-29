@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Sanitation Overview | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 6 &bull; HOUSEHOLD SANITATION OVERVIEW</span>
+            <span class="eyebrow-muted">Rule-Based Status Summary</span>
+        </div>
+        <h2>Household Sanitation &amp; Monitoring Overview</h2>
+        <p class="page-subtitle">
+            Unified view of sensor status, pending complaints, maintenance history, potential hotspot reports, and last inspection dates.
+        </p>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Scope Disclaimer:</strong> Status labels (<em>Normal</em>, <em>Attention Required</em>, <em>Inspection Pending</em>, <em>Maintenance Pending</em>, <em>Device Offline</em>) are derived from recorded system data. AQUAGUARD does not diagnose diseases, confirm mosquito breeding, or certify water as safe.
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Household Sanitation Matrix ({{ overview_rows|length }})</h3>
+            <p>All metrics computed directly from SQLite records</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Household</th>
+                    <th>Overall Status</th>
+                    <th>Latest Sensor Info</th>
+                    <th>Pending Complaints</th>
+                    <th>Maintenance History</th>
+                    <th>Reported Hotspots</th>
+                    <th>Last Inspection Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in overview_rows %}
+                {% set h = row['household'] %}
+                <tr>
+                    <td>
+                        <div class="cell-primary">{{ h['house_id'] }} &bull; {{ h['owner_name'] }}</div>
+                        <div class="cell-secondary">{{ h['ward'] }} &bull; {{ h['address'] }}</div>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ row['overall_status']|lower|replace(' ', '-') }}">
+                            {{ row['overall_status'] }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if h['latest_water_level'] is not none %}
+                            <strong>{{ "%.1f"|format(h['latest_water_level']) }}%</strong> | {{ "%.2f"|format(h['latest_flow_rate']) }} L/min
+                            <div class="cell-secondary">{{ h['latest_status'] }} ({{ h['latest_source'] }})</div>
+                        {% else %}
+                            <span class="muted">No readings</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ row['pending_complaints'] }}</strong> pending
+                    </td>
+                    <td>
+                        <strong>{{ row['pending_maint'] }}</strong> pending / {{ row['total_maint'] }} total
+                    </td>
+                    <td>
+                        <strong>{{ row['pending_hotspots'] }}</strong> open / {{ row['total_hotspots'] }} total
+                    </td>
+                    <td class="cell-secondary">{{ row['last_inspection_date'] }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-cell">No households available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

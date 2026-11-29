@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Hygiene Reminders | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 4 &bull; HOUSEHOLD HYGIENE &amp; SANITATION GUIDANCE</span>
+            <span class="eyebrow-muted">Panchayat Public Health Advisory</span>
+        </div>
+        <h2>Household Hygiene Reminders</h2>
+        <p class="page-subtitle">
+            Best practices for greywater filter upkeep, drainage clearance, and preventing stagnant wastewater around homes.
+        </p>
+    </div>
+</section>
+
+<section class="dashboard-grid {% if session.get('role') != 'admin' %}single-column{% endif %}">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Published Hygiene Reminders ({{ reminders|length }})</h3>
+                <p>Official sanitation advisories for village households</p>
+            </div>
+        </div>
+
+        <div class="reminders-list">
+            {% for rem in reminders %}
+            <article class="reminder-card">
+                <div class="reminder-card-top">
+                    <h4>{{ rem['title'] }}</h4>
+                    <span class="source-badge source-esp32_hardware">Published</span>
+                </div>
+                <p>{{ rem['description'] }}</p>
+                <div class="reminder-meta">
+                    <span>Published on: {{ rem['published_at'] }}</span>
+                    {% if rem['publisher_name'] %}
+                    <span>By: {{ rem['publisher_name'] }}</span>
+                    {% endif %}
+                </div>
+            </article>
+            {% else %}
+            <p class="empty-cell">No hygiene reminders published yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if session.get('role') == 'admin' %}
+    <aside class="card card-accent-green">
+        <div class="card-header">
+            <div>
+                <h3>Publish New Reminder</h3>
+                <p>Panchayat Administrator action</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('create_reminder') }}" class="stack-form">
+            <div class="form-group">
+                <label for="rem-title">Reminder Title *</label>
+                <input type="text" id="rem-title" name="title" placeholder="e.g., Clean Silt Traps Before Monsoon" required maxlength="120">
+            </div>
+
+            <div class="form-group">
+                <label for="rem-desc">Description *</label>
+                <textarea id="rem-desc" name="description" rows="4" placeholder="Enter clear household hygiene instructions..." required maxlength="600"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Publish Reminder</button>
+        </form>
+    </aside>
+    {% endif %}
+</section>
+{% endblock %}

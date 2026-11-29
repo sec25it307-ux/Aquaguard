@@ -1,0 +1,477 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | AQUAGUARD{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">SIMULATED SENSOR DATA &ndash; ESP32 NOT CONNECTED</span>
+            <span class="eyebrow-muted">
+                {% if session.get('role') == 'admin' %}Panchayat Community Dashboard{% else %}Household &amp; Sanitation Overview{% endif %}
+            </span>
+        </div>
+        <h2>AQUAGUARD Community &amp; Household Dashboard</h2>
+        <p class="page-subtitle">
+            Real-time overview of household greywater telemetry, resident complaints, potential mosquito-risk hotspots, and sanitation tasks.
+        </p>
+    </div>
+    <div class="header-actions">
+        {% if session.get('role') == 'resident' %}
+        <a href="{{ url_for('dashboard', tour=1, step=1) }}" id="help-how-to-use-btn" class="btn btn-secondary" title="Replay the interactive AQUAGUARD guide" aria-label="How to Use AQUAGUARD">
+            &#10067; {{ t('citizen.help_btn', 'How to Use AQUAGUARD') }}
+        </a>
+        {% endif %}
+        <button type="button" id="refresh-dashboard-btn" class="btn btn-secondary">
+            Refresh Live Status
+        </button>
+        <a href="{{ url_for('monitoring') }}" class="btn btn-primary">
+            Open Sensor Monitoring
+        </a>
+    </div>
+</section>
+
+<section class="kpi-grid" aria-label="Household & Maintenance Metrics">
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Registered Households</span>
+        <strong class="kpi-value" id="kpi-total-households">{{ total_households }}</strong>
+        <span class="kpi-meta">{% if session.get('role') == 'resident' %}Assigned household scope{% else %}Active village connections{% endif %}</span>
+    </article>
+
+    <article class="kpi-card kpi-green">
+        <span class="kpi-label">Normal Operating</span>
+        <strong class="kpi-value text-green" id="kpi-normal-count">{{ normal_count }}</strong>
+        <span class="kpi-meta">Within demonstration thresholds</span>
+    </article>
+
+    <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Households Needing Attention</span>
+        <strong class="kpi-value text-red" id="kpi-alert-count">{{ alert_count }}</strong>
+        <span class="kpi-meta">{{ pending_maintenance }} pending maintenance task(s)</span>
+    </article>
+
+    <article class="kpi-card kpi-blue">
+        <span class="kpi-label">Completed Sanitation Tasks</span>
+        <strong class="kpi-value text-blue" id="kpi-completed-tasks">{{ completed_tasks }}</strong>
+        <span class="kpi-meta"><a href="{{ url_for('maintenance') }}">View maintenance queue &rarr;</a></span>
+    </article>
+</section>
+
+<section class="kpi-grid" aria-label="Community Complaint & Hotspot Metrics">
+    <article class="kpi-card">
+        <span class="kpi-label">Total Complaints Received</span>
+        <strong class="kpi-value">{{ total_complaints }}</strong>
+        <span class="kpi-meta">Pending: {{ pending_complaints }} &bull; Resolved: {{ resolved_complaints }}</span>
+    </article>
+
+    <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Pending Complaints</span>
+        <strong class="kpi-value text-red">{{ pending_complaints }}</strong>
+        <span class="kpi-meta"><a href="{{ url_for('complaints_portal') }}">Manage complaints &rarr;</a></span>
+    </article>
+
+    <article class="kpi-card kpi-blue">
+        <span class="kpi-label">Potential Mosquito-Risk Hotspots</span>
+        <strong class="kpi-value text-blue">{{ total_hotspots }}</strong>
+        <span class="kpi-meta">Reported areas requiring inspection</span>
+    </article>
+
+    <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Hotspots Awaiting Inspection</span>
+        <strong class="kpi-value text-red">{{ awaiting_hotspots }}</strong>
+        <span class="kpi-meta"><a href="{{ url_for('sanitation_map') }}">View sanitation map &rarr;</a></span>
+    </article>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Engineering Notice:</strong> {{ threshold_note }}
+</div>
+
+<section class="charts-grid" id="community-charts-section">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Complaint Status Breakdown</h3>
+                <p>Live counts from SQLite complaints table</p>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="complaintStatusChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Complaint Categories</h3>
+                <p>Distribution by reported greywater issue</p>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="complaintCategoryChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Household Monitoring Summary</h3>
+                <p>Latest sensor status across registered households</p>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="monitoringSummaryChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Monthly Complaint Trend</h3>
+                <p>Complaints logged per month</p>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="monthlyTrendChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<section class="dashboard-grid {% if session.get('role') != 'admin' %}single-column{% endif %}">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Household Overview &amp; Latest Readings</h3>
+                <p>Live status summary across monitored households (auto-updated without page reload)</p>
+            </div>
+            <span class="last-sync" id="dashboard-last-sync">Synced on load</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table" id="dashboard-households-table">
+                <thead>
+                    <tr>
+                        <th>House ID</th>
+                        <th>Owner &amp; Ward</th>
+                        <th>Water Level</th>
+                        <th>Flow Rate</th>
+                        <th>Status</th>
+                        <th>Source</th>
+                        <th>Last Reading</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in households %}
+                    <tr data-house-id="{{ h['house_id'] }}">
+                        <td><strong>{{ h['house_id'] }}</strong></td>
+                        <td>
+                            <div class="cell-primary">{{ h['owner_name'] }}</div>
+                            <div class="cell-secondary">{{ h['ward'] }} &bull; {{ h['address'] }}</div>
+                        </td>
+                        <td class="col-water">
+                            {% if h['latest_water_level'] is not none %}
+                                {{ "%.1f"|format(h['latest_water_level']) }}%
+                            {% else %}
+                                <span class="muted">No data</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-flow">
+                            {% if h['latest_flow_rate'] is not none %}
+                                {{ "%.2f"|format(h['latest_flow_rate']) }} L/min
+                            {% else %}
+                                <span class="muted">No data</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-status">
+                            {% set st = h['latest_status'] or 'No Data' %}
+                            <span class="status-badge status-{{ st|lower|replace(' ', '-') }}">{{ st }}</span>
+                        </td>
+                        <td class="col-source">
+                            {% if h['latest_source'] %}
+                                <span class="source-badge source-{{ h['latest_source']|lower }}">{{ h['latest_source'] }}</span>
+                            {% else %}
+                                <span class="muted">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-time cell-secondary">
+                            {{ h['latest_recorded_at'] or 'Not recorded' }}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('monitoring', house_id=h['house_id']) }}" class="btn btn-sm btn-outline-blue">
+                                Monitor
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="empty-cell">No households registered yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if session.get('role') == 'admin' %}
+    <aside class="card card-accent-green">
+        <div class="card-header">
+            <div>
+                <h3>Register New Household</h3>
+                <p>Panchayat Administrator action</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('register_household') }}" class="stack-form">
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="house_id">House ID *</label>
+                    <input type="text" id="house_id" name="house_id" placeholder="e.g., H006" required maxlength="20">
+                </div>
+                <div class="form-group">
+                    <label for="ward">Ward / Zone *</label>
+                    <input type="text" id="ward" name="ward" placeholder="e.g., Ward 3" required maxlength="40">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="owner_name">Owner Full Name *</label>
+                <input type="text" id="owner_name" name="owner_name" placeholder="e.g., Muthu Krishnan" required maxlength="80">
+            </div>
+
+            <div class="form-group">
+                <label for="address">Street Address *</label>
+                <input type="text" id="address" name="address" placeholder="e.g., 12 East Street" required maxlength="150">
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="phone">Contact Phone</label>
+                    <input type="text" id="phone" name="phone" placeholder="e.g., 9876543215" maxlength="20">
+                </div>
+                <div class="form-group">
+                    <label for="tank_capacity_liters">Tank Capacity (L)</label>
+                    <input type="number" id="tank_capacity_liters" name="tank_capacity_liters" value="500" min="50" max="50000" required>
+                </div>
+            </div>
+
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label for="latitude">Latitude (Optional GPS)</label>
+                    <input type="text" id="latitude" name="latitude" placeholder="e.g., 11.0168">
+                </div>
+                <div class="form-group">
+                    <label for="longitude">Longitude (Optional GPS)</label>
+                    <input type="text" id="longitude" name="longitude" placeholder="e.g., 76.9558">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Register Household</button>
+        </form>
+    </aside>
+    {% endif %}
+</section>
+
+{% if session.get('role') == 'resident' %}
+<section class="forms-grid-2" style="margin-top: 1.5rem;">
+    <div class="card card-accent-green" id="resident-report-card">
+        <div class="card-header">
+            <div>
+                <h3>{{ t('citizen.report_title', 'Report a Sanitation Problem') }}</h3>
+                <p>{{ t('citizen.report_subtitle', 'Share the actual problem location (GPS on click or manual address) and optional photograph') }}</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('submit_complaint') }}" enctype="multipart/form-data" class="stack-form" id="resident-complaint-form">
+            <input type="hidden" name="next_url" value="dashboard">
+            <input type="hidden" name="tour_mode" id="res-tour-mode" value="0">
+            <input type="hidden" id="res-loc-method" name="location_method" value="manual">
+            <input type="hidden" id="res-lat" name="latitude" value="">
+            <input type="hidden" id="res-lng" name="longitude" value="">
+
+            <div class="form-group">
+                <label for="res-cmp-cat">{{ t('citizen.category_label', 'Complaint Category *') }}</label>
+                <select id="res-cmp-cat" name="category" required>
+                    {% for cat in complaint_categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="res-cmp-desc">{{ t('citizen.desc_label', 'Problem Description *') }}</label>
+                <textarea id="res-cmp-desc" name="description" rows="3" placeholder="{{ t('citizen.desc_placeholder', 'Describe the stagnant greywater, overflow, or drainage issue...') }}" required></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="res-cmp-loc">{{ t('citizen.loc_label', 'Problem Location (Manual Address / Landmark) *') }}</label>
+                <input type="text" id="res-cmp-loc" name="location_text" placeholder="{{ t('citizen.loc_placeholder', 'e.g., Near North Street Drain Junction, Ward 1') }}" required>
+                <small class="cell-secondary">{{ t('citizen.loc_help', 'Enter the location of the actual problem. GPS is optional and never required.') }}</small>
+            </div>
+
+            <div class="form-group">
+                <label>{{ t('citizen.gps_label', 'Option A: Share Current Problem Location (Optional GPS)') }}</label>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                    <button type="button" id="share-problem-loc-btn" class="btn btn-sm btn-secondary">
+                        {{ t('citizen.gps_btn', 'Share Problem Location') }}
+                    </button>
+                    <button type="button" id="clear-problem-loc-btn" class="btn btn-sm btn-outline-light" style="display:none; color:#b91c1c; border-color:#fecaca;">
+                        {{ t('citizen.gps_clear', 'Remove Shared Location') }}
+                    </button>
+                    <span id="gps-status-text" class="cell-secondary">{{ t('citizen.gps_none', 'No GPS coordinates attached.') }}</span>
+                </div>
+                <div id="resident-map-preview" style="display:none; height:200px; margin-top:0.75rem; border-radius:8px; border:1px solid #cbd5e1;"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="res-cmp-photo">{{ t('citizen.photo_label', 'Photograph Evidence (Optional, JPG/JPEG/PNG, max 5 MB)') }}</label>
+                <input type="file" id="res-cmp-photo" name="photo" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                <div id="res-cmp-photo-preview-wrap" style="display:none; margin-top:0.6rem;">
+                    <img id="res-cmp-photo-preview" src="" alt="Selected complaint photograph preview" style="max-width:100%; max-height:180px; border-radius:8px; border:2px solid #86efac;">
+                </div>
+            </div>
+
+            <button type="submit" id="res-cmp-submit-btn" class="btn btn-primary">{{ t('citizen.submit_btn', 'Submit Sanitation Report') }}</button>
+        </form>
+    </div>
+
+    <div class="card" id="resident-my-complaints-card">
+        <div class="card-header">
+            <div>
+                <h3>{{ t('citizen.my_complaints_title', 'My Reported Sanitation Problems') }}</h3>
+                <p>{{ t('citizen.my_complaints_subtitle', 'Track Panchayat verification and resolution progress') }}</p>
+            </div>
+            <a href="{{ url_for('complaints_portal') }}" id="my-complaints-portal-link" class="btn btn-sm btn-secondary">{{ t('citizen.full_portal', 'Full Portal') }}</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>{{ t('citizen.col_ref', 'Ref') }}</th>
+                        <th>{{ t('citizen.col_cat_loc', 'Category & Location') }}</th>
+                        <th>{{ t('citizen.col_verification', 'Verification') }}</th>
+                        <th>{{ t('citizen.col_resolution', 'Resolution') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in my_complaints %}
+                    <tr>
+                        <td><strong>{{ c['complaint_code'] }}</strong></td>
+                        <td>
+                            <div>{{ c['category'] }}</div>
+                            <div class="cell-secondary">{{ c['location_text'] }}</div>
+                            {% if c['verification_remark'] %}
+                            <div class="cell-secondary"><em>Panchayat: {{ c['verification_remark'] }}</em></div>
+                            {% endif %}
+                        </td>
+                        <td><span class="status-badge">{{ c['verification_status'] or c['status'] }}</span></td>
+                        <td><span class="status-badge">{{ c['resolution_status'] or 'Open' }}</span></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty-cell">{{ t('citizen.no_complaints', 'You have not submitted any complaints yet.') }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if reminders_preview %}
+<section class="card card-accent-green">
+    <div class="card-header">
+        <div>
+            <h3>Latest Household Hygiene Reminders</h3>
+            <p>Public sanitation guidance published by the Gram Panchayat</p>
+        </div>
+        <a href="{{ url_for('reminders') }}" class="btn btn-sm btn-secondary">View All Reminders</a>
+    </div>
+    <div class="reminder-preview-grid">
+        {% for rem in reminders_preview %}
+        <article class="reminder-mini-card">
+            <strong>{{ rem['title'] }}</strong>
+            <p>{{ rem['description'] }}</p>
+            <small class="cell-secondary">Published: {{ rem['published_at'] }}</small>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    const shareBtn = document.getElementById('share-problem-loc-btn');
+    const clearBtn = document.getElementById('clear-problem-loc-btn');
+    const statusEl = document.getElementById('gps-status-text');
+    const latInput = document.getElementById('res-lat');
+    const lngInput = document.getElementById('res-lng');
+    const methodInput = document.getElementById('res-loc-method');
+    const mapBox = document.getElementById('resident-map-preview');
+    if (!shareBtn) return;
+
+    let previewMap = null;
+    let previewMarker = null;
+
+    function showMap(lat, lng) {
+        if (!window.L || !mapBox) return;
+        mapBox.style.display = 'block';
+        if (!previewMap) {
+            previewMap = L.map('resident-map-preview').setView([lat, lng], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(previewMap);
+            previewMarker = L.marker([lat, lng]).addTo(previewMap);
+        } else {
+            previewMap.setView([lat, lng], 16);
+            previewMarker.setLatLng([lat, lng]);
+        }
+        setTimeout(() => previewMap.invalidateSize(), 150);
+    }
+
+    shareBtn.addEventListener('click', function() {
+        if (!navigator.geolocation) {
+            statusEl.textContent = 'Geolocation not supported by your browser. Please enter location manually.';
+            return;
+        }
+        statusEl.textContent = 'Requesting location permission...';
+        navigator.geolocation.getCurrentPosition(
+            function(pos) {
+                const lat = pos.coords.latitude.toFixed(6);
+                const lng = pos.coords.longitude.toFixed(6);
+                latInput.value = lat;
+                lngInput.value = lng;
+                methodInput.value = 'gps';
+                statusEl.textContent = 'Captured: ' + lat + ', ' + lng;
+                clearBtn.style.display = 'inline-block';
+                shareBtn.textContent = 'Update Shared Location';
+                showMap(parseFloat(lat), parseFloat(lng));
+            },
+            function(err) {
+                statusEl.textContent = 'Location permission denied or unavailable (' + err.message + '). You can enter the address manually.';
+                latInput.value = '';
+                lngInput.value = '';
+                methodInput.value = 'manual';
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    });
+
+    clearBtn.addEventListener('click', function() {
+        latInput.value = '';
+        lngInput.value = '';
+        methodInput.value = 'manual';
+        statusEl.textContent = 'Shared GPS location removed. Using manual location.';
+        clearBtn.style.display = 'none';
+        shareBtn.textContent = 'Share Problem Location';
+        if (mapBox) mapBox.style.display = 'none';
+    });
+})();
+</script>
+{% endblock %}

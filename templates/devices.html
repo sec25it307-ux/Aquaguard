@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}IoT Device Management | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 5 &bull; ESP32 IOT DEVICE MANAGEMENT</span>
+            <span class="eyebrow-muted">Panchayat Administrator Control</span>
+        </div>
+        <h2>IoT Devices &amp; Configurable Thresholds</h2>
+        <p class="page-subtitle">
+            Register ESP32 household nodes, manage device authentication tokens, monitor connection status, and configure alert thresholds.
+        </p>
+    </div>
+</section>
+
+{% if new_device_token %}
+<div class="alert alert-info">
+    <strong>One-Time Device Token for {{ new_device_id }}:</strong>
+    Copy this token now into your ESP32 firmware or simulator script. It is stored hashed in the database and will not be shown again:
+    <div style="margin-top:0.4rem;"><code>{{ new_device_token }}</code></div>
+</div>
+{% endif %}
+
+<section class="dashboard-grid">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Registered ESP32 Devices ({{ devices|length }})</h3>
+                <p>Endpoint: <code>POST /api/iot/sensor-data</code> (requires <code>X-Device-Token</code> header)</p>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Device ID</th>
+                        <th>Household</th>
+                        <th>Sensors</th>
+                        <th>Connection Status</th>
+                        <th>Latest Hardware Reading</th>
+                        <th>Last Communication</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in devices %}
+                    <tr>
+                        <td><strong>{{ d['device_id'] }}</strong></td>
+                        <td>
+                            <div class="cell-primary">{{ d['house_id'] }} &bull; {{ d['owner_name'] }}</div>
+                            <div class="cell-secondary">{{ d['ward'] }}</div>
+                        </td>
+                        <td class="cell-secondary">
+                            Level, Flow{% if d['has_leakage_sensor'] %}, Leakage{% endif %}{% if d['has_temp_sensor'] %}, Temp{% endif %}
+                        </td>
+                        <td>
+                            {% set cst = d['connection_status'] %}
+                            <span class="status-badge {% if cst == 'Online' %}status-normal{% elif cst == 'Offline' %}status-low-flow{% else %}status-no-data{% endif %}">
+                                {{ cst }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if d['latest_water_level'] is not none %}
+                                {{ "%.1f"|format(d['latest_water_level']) }}% | {{ "%.2f"|format(d['latest_flow_rate']) }} L/min
+                                <div class="cell-secondary">{{ d['latest_status'] }}</div>
+                            {% else %}
+                                <span class="muted">No hardware data yet</span>
+                            {% endif %}
+                        </td>
+                        <td class="cell-secondary">{{ d['last_seen_at'] or 'Never connected' }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('toggle_device', dev_pk=d['id']) }}">
+                                <button type="submit" class="btn btn-xs {% if d['is_active'] %}btn-secondary{% else %}btn-primary{% endif %}">
+                                    {% if d['is_active'] %}Disable{% else %}Enable{% endif %}
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="empty-cell">No ESP32 devices registered yet. Use the form on the right to register one.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <aside>
+        <div class="card card-accent-green">
+            <div class="card-header">
+                <div>
+                    <h3>Register ESP32 Device</h3>
+                    <p>Generates a secure hashed token</p>
+                </div>
+            </div>
+            <form method="POST" action="{{ url_for('register_device') }}" class="stack-form">
+                <div class="form-group">
+                    <label for="dev-id">Device ID *</label>
+                    <input type="text" id="dev-id" name="device_id" placeholder="e.g., ESP32-H001" required maxlength="40">
+                </div>
+
+                <div class="form-group">
+                    <label for="dev-house">Associated Household *</label>
+                    <select id="dev-house" name="household_id" required>
+                        {% for h in households %}
+                        <option value="{{ h['id'] }}">{{ h['house_id'] }} &ndash; {{ h['owner_name'] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label><input type="checkbox" name="has_leakage_sensor"> Includes Optional Leakage Sensor</label>
+                    <label><input type="checkbox" name="has_temp_sensor"> Includes Optional Temperature Sensor</label>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Register Device &amp; Generate Token</button>
+            </form>
+        </div>
+
+        <div class="card card-accent-blue">
+            <div class="card-header">
+                <div>
+                    <h3>Configurable Alert Thresholds</h3>
+                    <p>Default values are illustrative only</p>
+                </div>
+            </div>
+            <form method="POST" action="{{ url_for('update_thresholds') }}" class="stack-form">
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="th-high">High Water (%)</label>
+                        <input type="number" id="th-high" name="high_water_level_pct" step="0.5" min="10" max="100" value="{{ thresholds['high_water_level_pct'] }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="th-noflow">No Flow (&le; L/min)</label>
+                        <input type="number" id="th-noflow" name="no_flow_lpm" step="0.05" min="0" max="50" value="{{ thresholds['no_flow_lpm'] }}" required>
+                    </div>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="th-lowratio">Low Flow Ratio</label>
+                        <input type="number" id="th-lowratio" name="low_flow_ratio" step="0.05" min="0.1" max="0.95" value="{{ thresholds['low_flow_ratio'] }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="th-offline">Offline Timeout (min)</label>
+                        <input type="number" id="th-offline" name="offline_minutes" min="1" max="1440" value="{{ thresholds['offline_minutes'] }}" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-secondary btn-block">Save Thresholds</button>
+            </form>
+        </div>
+    </aside>
+</section>
+{% endblock %}

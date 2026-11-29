@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AQUAGUARD | Smart Household Greywater Monitoring{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body data-user-role="{{ session.get('role', '') }}" data-lang="{{ current_lang }}">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div class="gov-strip">
+        <span>GRAM PANCHAYAT SANITATION &amp; WATER QUALITY MISSION &bull; {{ system_village_name }}</span>
+        <span>{{ system_app_name }} GREYWATER &amp; IOT SANITATION PORTAL</span>
+    </div>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}" class="brand">
+                <div class="brand-emblem" aria-hidden="true">AG</div>
+                <div>
+                    <h1 class="brand-title">{{ system_app_name }}</h1>
+                    <p class="brand-subtitle">{{ system_village_name }} &bull; Smart Household Greywater Monitoring</p>
+                </div>
+            </a>
+
+            {% if session.get('user_id') %}
+            <nav class="main-nav" aria-label="Primary Navigation">
+                <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    {{ t('nav.dashboard', 'Dashboard') }}
+                </a>
+                <a href="{{ url_for('monitoring') }}" class="nav-link {% if request.endpoint == 'monitoring' %}active{% endif %}">
+                    {{ t('nav.monitoring', 'Monitoring') }}
+                </a>
+                <a href="{{ url_for('sanitation_overview') }}" class="nav-link {% if request.endpoint == 'sanitation_overview' %}active{% endif %}">
+                    {{ t('nav.sanitation_overview', 'Sanitation Overview') }}
+                </a>
+                <a href="{{ url_for('complaints_portal') }}" class="nav-link {% if request.endpoint == 'complaints_portal' %}active{% endif %}">
+                    {{ t('nav.complaints', 'Complaints & Hotspots') }}
+                </a>
+                <a href="{{ url_for('sanitation_map') }}" class="nav-link {% if request.endpoint == 'sanitation_map' %}active{% endif %}">
+                    {{ t('nav.map', 'Map') }}
+                </a>
+                <a href="{{ url_for('maintenance') }}" class="nav-link {% if request.endpoint == 'maintenance' %}active{% endif %}">
+                    {{ t('nav.maintenance', 'Maintenance') }}
+                </a>
+                {% if session.get('role') in ['admin', 'worker'] %}
+                <a href="{{ url_for('treatment_lifecycle') }}" class="nav-link {% if request.endpoint in ['treatment_lifecycle', 'treatment_detail', 'record_treatment_inspection'] %}active{% endif %}">
+                    {{ t('nav.treatment', 'Treatment') }}
+                </a>
+                <a href="{{ url_for('filter_maintenance_list') }}" class="nav-link {% if request.endpoint in ['filter_maintenance_list', 'filter_maintenance_detail', 'record_filter_inspection'] %}active{% endif %}">
+                    {{ t('nav.filter', 'Filter') }}
+                </a>
+                <a href="{{ url_for('recommendations_list') }}" class="nav-link {% if request.endpoint in ['recommendations_list', 'generate_recommendations', 'update_recommendation'] %}active{% endif %}">
+                    {{ t('nav.recommendations', 'Recommendations') }}
+                </a>
+                <a href="{{ url_for('maintenance_schedules') }}" class="nav-link {% if request.endpoint in ['maintenance_schedules', 'create_schedule', 'complete_schedule'] %}active{% endif %}">
+                    {{ t('nav.schedules', 'Schedules') }}
+                </a>
+                <a href="{{ url_for('worker_inspections') }}" class="nav-link {% if request.endpoint in ['worker_inspections', 'submit_worker_inspection'] %}active{% endif %}">
+                    Inspections
+                </a>
+                {% endif %}
+                <a href="{{ url_for('reminders') }}" class="nav-link {% if request.endpoint == 'reminders' %}active{% endif %}">
+                    {{ t('nav.reminders', 'Reminders') }}
+                </a>
+                <a href="{{ url_for('awareness') }}" class="nav-link {% if request.endpoint in ['awareness', 'publish_awareness_post', 'toggle_awareness_post', 'submit_feedback'] %}active{% endif %}">
+                    {{ t('nav.awareness', 'Awareness') }}
+                </a>
+                {% if session.get('role') == 'admin' %}
+                <a href="{{ url_for('panchayat_verification') }}" class="nav-link {% if request.endpoint in ['panchayat_verification', 'panchayat_verification_decision'] %}active{% endif %}">
+                    Verification
+                </a>
+                <a href="{{ url_for('devices_management') }}" class="nav-link {% if request.endpoint == 'devices_management' %}active{% endif %}">
+                    {{ t('nav.devices', 'IoT Devices') }}
+                </a>
+                <a href="{{ url_for('analytics') }}" class="nav-link {% if request.endpoint == 'analytics' %}active{% endif %}">
+                    {{ t('nav.analytics', 'Analytics') }}
+                </a>
+                <a href="{{ url_for('impact_dashboard') }}" class="nav-link {% if request.endpoint == 'impact_dashboard' %}active{% endif %}">
+                    {{ t('nav.impact', 'Impact') }}
+                </a>
+                <a href="{{ url_for('management_insights') }}" class="nav-link {% if request.endpoint == 'management_insights' %}active{% endif %}">
+                    {{ t('nav.insights', 'Insights') }}
+                </a>
+                <a href="{{ url_for('system_settings_page') }}" class="nav-link {% if request.endpoint in ['system_settings_page', 'admin_backup', 'admin_backup_download'] %}active{% endif %}">
+                    {{ t('nav.settings', 'Settings') }}
+                </a>
+                <a href="{{ url_for('demo_mode') }}" class="nav-link {% if request.endpoint in ['demo_mode', 'demo_create', 'demo_reset'] %}active{% endif %}">
+                    {{ t('nav.demo', 'Demo') }}
+                </a>
+                {% endif %}
+                {% if session.get('role') == 'resident' %}
+                <a href="{{ url_for('resident_settings') }}" class="nav-link {% if request.endpoint == 'resident_settings' %}active{% endif %}">
+                    {{ t('nav.settings', 'Settings') }}
+                </a>
+                {% endif %}
+                <a href="{{ url_for('notifications_page') }}" class="nav-link {% if request.endpoint == 'notifications_page' %}active{% endif %}">
+                    {{ t('nav.alerts', 'Alerts') }} {% if unread_notifications_count %}<span class="nav-badge">{{ unread_notifications_count }}</span>{% endif %}
+                </a>
+            </nav>
+
+            <div class="user-area">
+                <div class="user-meta">
+                    <span class="user-name">{{ session.get('name') }}</span>
+                    <span class="role-badge role-{{ session.get('role') }}">{{ session.get('role_label') }}</span>
+                </div>
+                <div class="lang-switch">
+                    {% if current_lang == 'en' %}
+                    <a href="{{ url_for('set_language', lang='ta') }}" class="lang-btn" aria-label="Switch language to Tamil" title="Switch to Tamil">தமிழ்</a>
+                    {% else %}
+                    <a href="{{ url_for('set_language', lang='en') }}" class="lang-btn" aria-label="Switch language to English" title="Switch to English">EN</a>
+                    {% endif %}
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">{{ t('nav.logout', 'Logout') }}</a>
+            </div>
+            {% endif %}
+        </div>
+    </header>
+
+    <main id="main-content" class="page-container" tabindex="-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category if category in ['success', 'error', 'info'] else 'info' }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <span>AQUAGUARD &bull; Rural Greywater Monitoring &amp; Village Sanitation Platform</span>
+            <span>Stages 1&ndash;8 Active (Treatment Lifecycle &bull; Smart Recommendations &bull; Impact Dashboard)</span>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% if session.get('role') == 'resident' %}
+    <script src="{{ url_for('static', filename='js/guided_tour.js') }}"></script>
+    {% endif %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>

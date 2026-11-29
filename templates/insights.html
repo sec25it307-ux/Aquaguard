@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Greywater Management Insights | {{ system_app_name }}{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 8 &bull; GREYWATER MANAGEMENT INSIGHTS</span>
+            <span class="eyebrow-muted">Village-Level Operational Intelligence</span>
+        </div>
+        <h2>{{ t('heading.insights', 'Greywater Management Insights') }}</h2>
+        <p class="page-subtitle">
+            Review household monitoring trends, repeated overflow reports, drainage issues, maintenance frequency, and wards requiring sanitation attention.
+        </p>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Calculation &amp; Estimation Notice:</strong> Daily water-level and flow trends are arithmetic averages of recorded sensor readings per day (excluding DEMO-* households). AQUAGUARD does not calculate actual water savings or treatment efficiency because volume-reused meters and lab water-quality sensors are not installed.
+</div>
+
+<section class="chart-container">
+    <h3>Historical Water Level &amp; Flow Rate Trends (Daily Average)</h3>
+    {% if monitoring_trends %}
+    <canvas id="insightsTrendChart" height="100"></canvas>
+    {% else %}
+    <p class="cell-secondary">Insufficient sensor data to plot historical trends yet.</p>
+    {% endif %}
+</section>
+
+<section class="forms-grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Areas Requiring Sanitation Attention (By Ward)</h3>
+                <p>Ranked by combined sensor alerts and unresolved complaints</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Ward</th><th>Households</th><th>Sensor Alerts</th><th>Open Complaints</th></tr></thead>
+                <tbody>
+                    {% for w in ward_attention %}
+                    <tr>
+                        <td><strong>{{ w['ward'] }}</strong></td>
+                        <td>{{ w['household_count'] }}</td>
+                        <td>{{ w['alert_count'] }}</td>
+                        <td>{{ w['open_complaints'] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty-cell">No ward data available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Frequently Reported Drainage Issues</h3>
+                <p>Complaint categories and resolution counts</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Category</th><th>Total Reported</th><th>Resolved</th></tr></thead>
+                <tbody>
+                    {% for cr in complaint_resolution %}
+                    <tr>
+                        <td><strong>{{ cr['category'] }}</strong></td>
+                        <td>{{ cr['total'] }}</td>
+                        <td>{{ cr['resolved'] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="empty-cell">No complaints recorded.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section class="forms-grid-2" style="margin-top: 1.25rem;">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Repeated Overflow &amp; High-Level Reports</h3>
+                <p>Households with wastewater overflow complaints or high water-level alerts</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Household</th><th>Ward</th><th>Overflow Complaints</th><th>High-Level Alerts</th></tr></thead>
+                <tbody>
+                    {% for ov in overflow_reports %}
+                    <tr>
+                        <td><strong>{{ ov['house_id'] }}</strong> &bull; {{ ov['owner_name'] }}</td>
+                        <td>{{ ov['ward'] }}</td>
+                        <td>{{ ov['overflow_complaints'] }}</td>
+                        <td>{{ ov['high_level_alerts'] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty-cell">No overflow reports recorded.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Household Maintenance Frequency</h3>
+                <p>Completed maintenance, pending tasks, and filter inspections per household</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Household</th><th>Completed</th><th>Pending</th><th>Filter Checks</th></tr></thead>
+                <tbody>
+                    {% for mf in maintenance_frequency %}
+                    <tr>
+                        <td><strong>{{ mf['house_id'] }}</strong> &bull; {{ mf['owner_name'] }}</td>
+                        <td>{{ mf['completed_count'] }}</td>
+                        <td>{{ mf['pending_count'] }}</td>
+                        <td>{{ mf['filter_checks'] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty-cell">No maintenance records yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section class="card" style="margin-top: 1.25rem;">
+    <div class="card-header">
+        <div>
+            <h3>Recent Household Filter Inspection History</h3>
+            <p>Latest physical filter checks across the village</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Date</th><th>Household</th><th>Condition</th><th>Maintenance Performed</th><th>Inspector</th></tr></thead>
+            <tbody>
+                {% for rf in recent_filters %}
+                <tr>
+                    <td>{{ rf['inspection_date'] }}</td>
+                    <td><strong>{{ rf['house_id'] }}</strong> &bull; {{ rf['owner_name'] }}</td>
+                    <td>{{ rf['filter_condition'] }}</td>
+                    <td>{{ rf['maintenance_performed'] or '—' }}</td>
+                    <td class="cell-secondary">{{ rf['inspector_name'] or 'Staff' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty-cell">No filter inspections recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    const ctx = document.getElementById('insightsTrendChart');
+    if (!ctx || !window.Chart) return;
+    const days = {{ monitoring_trends | map(attribute='day') | list | tojson }};
+    const levels = {{ monitoring_trends | map(attribute='avg_level') | list | tojson }};
+    const flows = {{ monitoring_trends | map(attribute='avg_flow') | list | tojson }};
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: days,
+            datasets: [
+                { label: 'Avg Water Level (%)', data: levels, borderColor: '#1b5e20', tension: 0.25 },
+                { label: 'Avg Flow Rate (L/min)', data: flows, borderColor: '#2563eb', tension: 0.25 }
+            ]
+        },
+        options: { responsive: true }
+    });
+})();
+</script>
+{% endblock %}

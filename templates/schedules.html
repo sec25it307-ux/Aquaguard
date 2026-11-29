@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Schedules | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 7 &bull; MAINTENANCE SCHEDULING CALENDAR</span>
+            <span class="eyebrow-muted">Today: {{ today }}</span>
+        </div>
+        <h2>{{ t('heading.schedules', 'Maintenance Scheduling Calendar') }}</h2>
+        <p class="page-subtitle">
+            Schedule household inspections, assign sanitation workers, track due dates and overdue tasks, and record completion. Duplicate active schedules for the same household and issue are prevented.
+        </p>
+    </div>
+</section>
+
+{% if role == 'admin' %}
+<section class="card card-accent-green">
+    <div class="card-header">
+        <div>
+            <h3>Schedule Household Inspection</h3>
+            <p>Assign a sanitation worker and due date (duplicate active schedules for the same household &amp; issue are blocked)</p>
+        </div>
+    </div>
+    <form method="POST" action="{{ url_for('create_schedule') }}" class="filter-form-grid">
+        <div class="form-group">
+            <label for="sched-house">{{ t('common.household', 'Household') }}</label>
+            <select id="sched-house" name="household_id" required>
+                <option value="">Select Household</option>
+                {% for h in households %}
+                <option value="{{ h['id'] }}">{{ h['house_id'] }} &ndash; {{ h['owner_name'] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="sched-issue">Issue / Inspection Type</label>
+            <input type="text" id="sched-issue" name="issue_type" placeholder="e.g., Filter Inspection" required>
+        </div>
+        <div class="form-group">
+            <label for="sched-worker">Assign Worker</label>
+            <select id="sched-worker" name="assigned_worker_id">
+                <option value="">Unassigned</option>
+                {% for w in workers %}
+                <option value="{{ w['id'] }}">{{ w['name'] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="sched-due">Due Date</label>
+            <input type="date" id="sched-due" name="due_date" required>
+        </div>
+        <div class="form-group">
+            <label for="sched-prio">Priority</label>
+            <select id="sched-prio" name="priority">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="sched-desc">Description</label>
+            <input type="text" id="sched-desc" name="description" placeholder="Inspection scope or instructions" required>
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">Create Schedule</button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Scheduled &amp; Overdue Inspections</h3>
+            <p>Ordered by due date; past-due scheduled tasks are automatically marked Overdue</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>{{ t('common.household', 'Household') }}</th>
+                    <th>Issue &amp; Description</th>
+                    <th>Assigned Worker</th>
+                    <th>Due Date</th>
+                    <th>Priority</th>
+                    <th>{{ t('common.status', 'Status') }}</th>
+                    <th>Update / Complete</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in schedules %}
+                <tr>
+                    <td><strong>#S-{{ s['id'] }}</strong></td>
+                    <td>
+                        <div class="cell-primary">{{ s['house_id'] }} &bull; {{ s['owner_name'] }}</div>
+                        <div class="cell-secondary">{{ s['ward'] }}</div>
+                    </td>
+                    <td>
+                        <div><strong>{{ s['issue_type'] }}</strong></div>
+                        <div class="cell-secondary">{{ s['description'] }}</div>
+                    </td>
+                    <td>{{ s['worker_name'] or 'Unassigned' }}</td>
+                    <td>{{ s['due_date'] }}</td>
+                    <td><span class="priority-badge priority-{{ s['priority']|lower }}">{{ s['priority'] }}</span></td>
+                    <td>
+                        <span class="status-badge badge-{{ s['status']|lower|replace(' ', '') }}">{{ s['status'] }}</span>
+                        {% if s['inspection_notes'] %}
+                        <div class="cell-secondary">{{ s['inspection_notes'] }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if s['status'] not in ['Completed', 'Cancelled'] %}
+                        <form method="POST" action="{{ url_for('complete_schedule', sched_id=s['id']) }}" class="inline-update-form">
+                            <select name="status" class="input-compact" aria-label="Status for schedule {{ s['id'] }}">
+                                <option value="In Progress" {% if s['status'] == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                <option value="Completed">Completed</option>
+                                {% if role == 'admin' %}
+                                <option value="Cancelled">Cancelled</option>
+                                {% endif %}
+                            </select>
+                            <input type="text" name="inspection_notes" placeholder="Inspection results..." class="input-compact" aria-label="Inspection notes">
+                            <button type="submit" class="btn btn-sm btn-primary">{{ t('common.save', 'Save') }}</button>
+                        </form>
+                        {% else %}
+                        <span class="cell-secondary">Closed {{ s['completed_at'] or '' }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="empty-cell">No maintenance schedules found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

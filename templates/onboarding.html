@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ content['welcome_title'] }} | {{ system_app_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body { background: #f0fdf4; color: #0f172a; margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        .onboard-wrap { max-width: 760px; margin: 1.5rem auto; padding: 0 1rem 2rem; }
+        .onboard-card {
+            background: #ffffff;
+            border: 2px solid #bbf7d0;
+            border-radius: 16px;
+            padding: 1.75rem;
+            box-shadow: 0 10px 28px rgba(21, 128, 61, 0.1);
+        }
+        .onboard-top {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+        }
+        .onboard-brand { display: flex; align-items: center; gap: 0.75rem; }
+        .onboard-logo {
+            width: 48px; height: 48px; border-radius: 12px;
+            background: #14532d; color: #ffffff; font-weight: 800; font-size: 1.2rem;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .onboard-progress-bar {
+            width: 100%; height: 10px; background: #dcfce7; border-radius: 999px; overflow: hidden; margin-bottom: 0.5rem;
+        }
+        .onboard-progress-fill {
+            height: 100%; background: #15803d; width: 0%; transition: width 0.35s ease;
+        }
+        .onboard-step-label { font-size: 0.95rem; font-weight: 700; color: #166534; margin-bottom: 1rem; }
+        .lang-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+        .lang-choice-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 1.25rem 1rem; border-radius: 14px; border: 2px solid #86efac;
+            background: #f0fdf4; color: #14532d; font-size: 1.2rem; font-weight: 700;
+            cursor: pointer; text-decoration: none; transition: transform 0.15s ease, background 0.15s ease;
+        }
+        .lang-choice-btn:hover, .lang-choice-btn.selected {
+            background: #14532d; color: #ffffff; border-color: #14532d; transform: translateY(-2px);
+        }
+        .step-stage { display: none; animation: fadeSlideIn 0.35s ease; }
+        .step-stage.active { display: block; }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .anim-scene {
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            border: 1px solid #bbf7d0; border-radius: 14px;
+            padding: 1.25rem; margin: 1rem 0; text-align: center;
+        }
+        .step-title { font-size: 1.45rem; font-weight: 800; color: #14532d; margin: 0 0 0.5rem; }
+        .step-text { font-size: 1.12rem; line-height: 1.6; color: #1e293b; margin: 0 0 0.75rem; }
+        .step-hint {
+            background: #dcfce7; color: #14532d; border-left: 4px solid #15803d;
+            padding: 0.75rem 1rem; border-radius: 8px; font-size: 1rem; font-weight: 600;
+        }
+        .voice-bar {
+            display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;
+            margin: 1rem 0; padding: 0.75rem; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0;
+        }
+        .voice-btn {
+            background: #15803d; color: #fff; border: none; border-radius: 10px;
+            padding: 0.65rem 1.1rem; font-size: 1rem; font-weight: 700; cursor: pointer;
+        }
+        .voice-btn.secondary { background: #ffffff; color: #14532d; border: 2px solid #15803d; }
+        .voice-fallback { color: #b45309; font-size: 0.92rem; font-weight: 600; display: none; margin-top: 0.35rem; }
+        .nav-controls {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 0.75rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;
+        }
+        .big-btn {
+            padding: 0.85rem 1.4rem; min-height: 48px; font-size: 1.05rem; font-weight: 700;
+            border-radius: 12px; cursor: pointer; border: none; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .big-btn-primary { background: #14532d; color: #ffffff; }
+        .big-btn-secondary { background: #e2e8f0; color: #0f172a; }
+        .big-btn-skip { background: transparent; color: #475569; border: 2px solid #cbd5e1; }
+        /* Lightweight CSS & SVG animations */
+        @keyframes pulseRing { 0%, 100% { transform: scale(1); opacity: 0.92; } 50% { transform: scale(1.06); opacity: 1; } }
+        @keyframes floatArrow { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+        @keyframes rippleWater { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(1.08); } }
+        @keyframes highlightRow { 0%, 100% { border-color: #bbf7d0; background: #ffffff; } 50% { border-color: #15803d; background: #f0fdf4; } }
+        .anim-pulse { animation: pulseRing 1.8s infinite ease-in-out; transform-origin: center; }
+        .anim-arrow { animation: floatArrow 1.4s infinite ease-in-out; display: inline-block; color: #15803d; font-weight: 800; }
+        .anim-water { animation: rippleWater 2.2s infinite ease-in-out; transform-origin: center; }
+        .demo-pill-btn {
+            display: inline-block; background: #15803d; color: #fff; padding: 0.6rem 1.2rem;
+            border-radius: 999px; font-weight: 700; font-size: 1rem; margin-top: 0.75rem;
+        }
+        .flow-row { display: flex; gap: 0.45rem; flex-wrap: wrap; justify-content: center; align-items: center; margin: 0.75rem 0; }
+        .flow-node {
+            background: #ffffff; border: 2px solid #15803d; color: #14532d;
+            border-radius: 10px; padding: 0.45rem 0.7rem; font-weight: 700; font-size: 0.88rem;
+        }
+        .mock-card {
+            background: #ffffff; border: 2px solid #86efac; border-radius: 12px;
+            padding: 0.85rem 1rem; max-width: 440px; margin: 0 auto; text-align: left;
+        }
+        .mock-field {
+            border: 1.5px solid #bbf7d0; border-radius: 8px; padding: 0.4rem 0.65rem;
+            margin-bottom: 0.45rem; font-size: 0.9rem; font-weight: 600; color: #14532d;
+            animation: highlightRow 2.6s infinite ease-in-out;
+        }
+        .mock-status-row { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.5rem; }
+        .mock-badge {
+            padding: 0.28rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+        }
+        .mock-badge.verified { background: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+        .mock-badge.pending { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .mock-badge.resolved { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+        @media (max-width: 600px) {
+            .onboard-card { padding: 1.15rem; }
+            .step-title { font-size: 1.25rem; }
+            .big-btn { width: 100%; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+<main class="onboard-wrap">
+    <section class="onboard-card" aria-label="AQUAGUARD Citizen Guide">
+        <div class="onboard-top">
+            <div class="onboard-brand">
+                <div class="onboard-logo" aria-hidden="true">AG</div>
+                <div>
+                    <strong style="font-size:1.2rem; color:#14532d;">{{ system_app_name }}</strong>
+                    <div style="font-size:0.88rem; color:#475569;">{{ system_village_name }}</div>
+                </div>
+            </div>
+            <form method="POST" action="{{ url_for('complete_onboarding') }}" style="margin:0;">
+                <input type="hidden" name="lang" id="skip-lang-input" value="{{ current_lang }}">
+                <button type="submit" class="big-btn big-btn-skip" id="top-skip-btn">{{ content['skip_btn'] }}</button>
+            </form>
+        </div>
+
+        <div class="onboard-progress-bar" aria-hidden="true">
+            <div class="onboard-progress-fill" id="onboard-progress-fill"></div>
+        </div>
+        <div class="onboard-step-label" id="onboard-step-label" aria-live="polite"></div>
+
+        <!-- Screen 0: Language Selection First -->
+        <div class="step-stage active" data-step="0">
+            <h1 class="step-title" id="welcome-title">{{ content['welcome_title'] }}</h1>
+            <p class="step-text" id="welcome-subtitle">{{ content['welcome_subtitle'] }}</p>
+            <p style="font-size:1.15rem; font-weight:700; color:#14532d; margin-top:1rem;" id="lang-question">
+                {{ content['lang_question'] }}
+            </p>
+            <div class="lang-grid">
+                {% for code, info in supported_languages.items() %}
+                <a href="{{ url_for('onboarding', lang=code, replay=1 if replay_mode else 0) }}"
+                   class="lang-choice-btn {% if current_lang == code %}selected{% endif %}"
+                   data-lang="{{ code }}">
+                    <span style="font-size:1.35rem;">{{ info['native'] }}</span>
+                    <span style="font-size:0.85rem; opacity:0.85;">{{ info['name'] }}</span>
+                </a>
+                {% endfor %}
+            </div>
+            <div style="text-align:center; margin-top:1.25rem; display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+                {% if session.get('user_id') %}
+                <form method="POST" action="{{ url_for('start_onboarding') }}" style="margin:0;">
+                    <input type="hidden" name="lang" value="{{ current_lang }}">
+                    <button type="submit" class="big-btn big-btn-primary" id="start-live-tour-btn">
+                        {{ 'நேரடி வழிகாட்டியைத் தொடங்கு' if current_lang == 'ta' else 'Start Interactive Guided Tour' }}
+                    </button>
+                </form>
+                {% else %}
+                <button type="button" class="big-btn big-btn-primary" id="start-guide-btn">{{ content['start_btn'] }}</button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Steps 1 to 5 -->
+        {% for st in content['steps'] %}
+        <div class="step-stage" data-step="{{ st['num'] }}">
+            <h2 class="step-title">{{ st['title'] }}</h2>
+
+            <div class="anim-scene">
+                {% if st['num'] == 1 %}
+                <svg width="240" height="115" viewBox="0 0 240 115" aria-hidden="true">
+                    <!-- Village house -->
+                    <rect x="14" y="34" width="54" height="48" rx="5" fill="#14532d"/>
+                    <polygon points="8,36 41,14 74,36" fill="#15803d"/>
+                    <rect x="33" y="54" width="16" height="28" rx="3" fill="#dcfce7"/>
+                    <!-- Stagnant greywater puddle -->
+                    <ellipse cx="115" cy="92" rx="44" ry="13" fill="#38bdf8" opacity="0.85" class="anim-water"/>
+                    <ellipse cx="115" cy="92" rx="26" ry="7" fill="#0284c7" opacity="0.55" class="anim-water"/>
+                    <!-- Citizen noticing problem and opening AQUAGUARD on phone -->
+                    <circle cx="164" cy="36" r="11" fill="#1e293b"/>
+                    <rect x="155" y="49" width="18" height="32" rx="5" fill="#15803d"/>
+                    <rect x="180" y="36" width="28" height="44" rx="5" fill="#ffffff" stroke="#14532d" stroke-width="2.5"/>
+                    <rect x="185" y="44" width="18" height="10" rx="2" fill="#bbf7d0"/>
+                    <rect x="185" y="60" width="18" height="12" rx="4" fill="#15803d" class="anim-pulse"/>
+                </svg>
+                {% elif st['num'] == 2 %}
+                <div class="mock-card" aria-hidden="true">
+                    <div class="mock-field">1. {{ 'பிரச்சனை வகை: தேங்கிய கழிவுநீர்' if current_lang == 'ta' else 'Category: Stagnant Greywater' }}</div>
+                    <div class="mock-field">2. {{ 'விவரம்: வீட்டின் முன் கழிவுநீர் தேங்கியுள்ளது' if current_lang == 'ta' else 'Note: Water stagnating near drain' }}</div>
+                    <div class="mock-field">3. {{ 'இடம்: மேலத் தெரு, வார்டு 2' if current_lang == 'ta' else 'Location: Main Street, Ward 2' }}</div>
+                </div>
+                {% elif st['num'] == 3 %}
+                <div class="mock-card" aria-hidden="true">
+                    <div class="mock-field">&#128247; {{ '1. புகைப்படம் தேர்வு & பதிவேற்றம்' if current_lang == 'ta' else '1. Select & Upload Problem Photo' }}</div>
+                    <div class="mock-field">&#128205; {{ '2. GPS இடம் பகிர் (விருப்பம் - அனுமதி தேவை)' if current_lang == 'ta' else '2. Share GPS Location (Optional, asks permission)' }}</div>
+                    <div class="mock-field">&#9998; {{ '3. அல்லது முகவரியை நீங்களே எழுதலாம்' if current_lang == 'ta' else '3. Or Type Address Manually' }}</div>
+                </div>
+                {% elif st['num'] == 4 %}
+                <div class="flow-row" aria-hidden="true">
+                    <span class="flow-node">1. {{ 'புகார் அனுப்பல்' if current_lang == 'ta' else 'Citizen Submits' }}</span>
+                    <span class="anim-arrow">&#10140;</span>
+                    <span class="flow-node">2. {{ 'ஊராட்சி பெறுதல்' if current_lang == 'ta' else 'Panchayat Receives' }}</span>
+                    <span class="anim-arrow">&#10140;</span>
+                    <span class="flow-node">3. {{ 'ஆதார சரிபார்ப்பு' if current_lang == 'ta' else 'Reviews Evidence' }}</span>
+                    <span class="anim-arrow">&#10140;</span>
+                    <span class="flow-node">4. {{ 'பணியாளர் நியமனம்' if current_lang == 'ta' else 'Worker Assigned' }}</span>
+                    <span class="anim-arrow">&#10140;</span>
+                    <span class="flow-node">5. {{ 'நேரில் ஆய்வு' if current_lang == 'ta' else 'Physical Inspection' }}</span>
+                </div>
+                {% else %}
+                <div class="mock-card" aria-hidden="true">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                        <strong style="color:#14532d;">#CMP-0001</strong>
+                        <span style="font-size:0.82rem; color:#475569;">{{ 'என் புகார்கள்' if current_lang == 'ta' else 'My Complaints' }}</span>
+                    </div>
+                    <div style="font-size:0.88rem; color:#334155; margin-bottom:0.45rem;">
+                        {{ 'ஊராட்சி தகவல்: பணியாளர் நாளை நேரில் ஆய்வு செய்வார்.' if current_lang == 'ta' else 'Panchayat Update: Sanitation worker scheduled for inspection.' }}
+                    </div>
+                    <div class="mock-status-row">
+                        <span class="mock-badge verified">{{ 'சரிபார்க்கப்பட்டது' if current_lang == 'ta' else 'Verified' }}</span>
+                        <span class="mock-badge pending">{{ 'ஆய்வு நிலுவையில்' if current_lang == 'ta' else 'Inspection Pending' }}</span>
+                        <span class="mock-badge resolved">{{ 'தீர்க்கப்பட்டது' if current_lang == 'ta' else 'Resolved' }}</span>
+                    </div>
+                </div>
+                {% endif %}
+                <div><span class="demo-pill-btn anim-pulse">{{ st['demo_btn'] }}</span></div>
+            </div>
+
+            <p class="step-text">{{ st['text'] }}</p>
+            <div class="step-hint">{{ st['hint'] }}</div>
+
+            <div class="voice-bar">
+                <button type="button" class="voice-btn speak-step-btn" data-speech="{{ st['title'] }}. {{ st['text'] }} {{ st['hint'] }}">
+                    &#128266; {{ content['speak_btn'] }}
+                </button>
+                <button type="button" class="voice-btn secondary replay-step-btn" data-speech="{{ st['title'] }}. {{ st['text'] }} {{ st['hint'] }}">
+                    &#8635; {{ content['replay_btn'] }}
+                </button>
+                <button type="button" class="voice-btn secondary stop-step-btn">
+                    &#9632; {{ content['stop_btn'] }}
+                </button>
+                <div class="voice-fallback" aria-live="polite">{{ content['voice_unavailable'] }}</div>
+            </div>
+
+            {% if st['num'] == 5 %}
+            <div style="text-align:center; margin-top:1rem; padding:1rem; background:#dcfce7; border-radius:12px;">
+                <strong style="font-size:1.2rem; color:#14532d;">{{ content['ready_msg'] }}</strong>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="nav-controls" id="step-nav-controls" style="display:none;">
+            <button type="button" class="big-btn big-btn-secondary" id="prev-step-btn">{{ content['prev_btn'] }}</button>
+            <button type="button" class="big-btn big-btn-primary" id="next-step-btn">{{ content['next_btn'] }}</button>
+            <form method="POST" action="{{ url_for('complete_onboarding') }}" id="finish-form" style="display:none; margin:0;">
+                <input type="hidden" name="lang" value="{{ current_lang }}">
+                <button type="submit" class="big-btn big-btn-primary">{{ content['finish_btn'] }}</button>
+            </form>
+        </div>
+    </section>
+</main>
+
+<script>
+(function() {
+    let currentStep = 0;
+    const totalSteps = 5;
+    const stages = document.querySelectorAll('.step-stage');
+    const progressFill = document.getElementById('onboard-progress-fill');
+    const stepLabel = document.getElementById('onboard-step-label');
+    const navControls = document.getElementById('step-nav-controls');
+    const prevBtn = document.getElementById('prev-step-btn');
+    const nextBtn = document.getElementById('next-step-btn');
+    const finishForm = document.getElementById('finish-form');
+    const startBtn = document.getElementById('start-guide-btn');
+    const speechLang = {{ supported_languages[current_lang]['speech_lang'] | tojson }};
+    const stepWord = {{ content['step_label'] | tojson }};
+    const ofWord = {{ content['of_label'] | tojson }};
+
+    function stopSpeech() {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+    }
+
+    function showStep(stepNum) {
+        stopSpeech();
+        currentStep = stepNum;
+        stages.forEach(s => {
+            s.classList.toggle('active', parseInt(s.dataset.step, 10) === stepNum);
+        });
+        if (stepNum === 0) {
+            progressFill.style.width = '0%';
+            stepLabel.textContent = '';
+            navControls.style.display = 'none';
+        } else {
+            progressFill.style.width = (stepNum / totalSteps * 100) + '%';
+            stepLabel.textContent = stepWord + ' ' + stepNum + ' ' + ofWord + ' ' + totalSteps;
+            navControls.style.display = 'flex';
+            prevBtn.style.display = 'inline-block';
+            if (stepNum < totalSteps) {
+                nextBtn.style.display = 'inline-block';
+                finishForm.style.display = 'none';
+            } else {
+                nextBtn.style.display = 'none';
+                finishForm.style.display = 'inline-block';
+            }
+        }
+    }
+
+    if (startBtn) startBtn.addEventListener('click', () => showStep(1));
+    if (prevBtn) prevBtn.addEventListener('click', () => showStep(Math.max(0, currentStep - 1)));
+    if (nextBtn) nextBtn.addEventListener('click', () => showStep(Math.min(totalSteps, currentStep + 1)));
+
+    function speakText(text, fallbackEl) {
+        if (!('speechSynthesis' in window)) {
+            if (fallbackEl) fallbackEl.style.display = 'block';
+            return;
+        }
+        const voices = window.speechSynthesis.getVoices();
+        const langPrefix = speechLang.split('-')[0].toLowerCase();
+        const matchingVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
+        if (voices.length > 0 && !matchingVoice) {
+            if (fallbackEl) fallbackEl.style.display = 'block';
+            return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = speechLang;
+        if (matchingVoice) utter.voice = matchingVoice;
+        utter.onerror = function() {
+            if (fallbackEl) fallbackEl.style.display = 'block';
+        };
+        window.speechSynthesis.speak(utter);
+    }
+
+    document.querySelectorAll('.speak-step-btn, .replay-step-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const fallbackEl = this.closest('.voice-bar').querySelector('.voice-fallback');
+            speakText(this.dataset.speech || '', fallbackEl);
+        });
+    });
+    document.querySelectorAll('.stop-step-btn').forEach(btn => {
+        btn.addEventListener('click', stopSpeech);
+    });
+
+    showStep(0);
+})();
+</script>
+</body>
+</html>

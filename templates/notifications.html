@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications | AQUAGUARD{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 6 &bull; CENTRALIZED NOTIFICATION CENTER</span>
+            <span class="eyebrow-muted">Role-Scoped Alerts &amp; Updates</span>
+        </div>
+        <h2>Notifications &amp; System Alerts</h2>
+        <p class="page-subtitle">
+            Role-specific alerts for complaints, potential mosquito-risk hotspots, worker task assignments, sensor warnings, and device connectivity.
+        </p>
+    </div>
+
+    <div class="header-actions">
+        <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+            <button type="submit" class="btn btn-secondary">Mark All as Read</button>
+        </form>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Recent Notifications ({{ notifications|length }})</h3>
+            <p>Showing alerts relevant to your role ({{ session.get('role_label') }})</p>
+        </div>
+    </div>
+
+    <div class="reminders-list">
+        {% for n in notifications %}
+        <article class="reminder-card {% if not n['is_read'] %}notif-unread{% endif %}">
+            <div class="reminder-card-top">
+                <div>
+                    <span class="source-badge {% if n['is_read'] %}source-simulated{% else %}source-esp32_hardware{% endif %}">
+                        {{ n['category'] }}
+                    </span>
+                    <strong style="margin-left:0.5rem;">{{ n['title'] }}</strong>
+                </div>
+                <div class="header-actions">
+                    {% if n['link_url'] %}
+                    <a href="{{ n['link_url'] }}" class="btn btn-xs btn-outline-blue">Open Record</a>
+                    {% endif %}
+                    {% if not n['is_read'] %}
+                    <form method="POST" action="{{ url_for('mark_notification_read', notif_id=n['id']) }}">
+                        <button type="submit" class="btn btn-xs btn-secondary">Mark Read</button>
+                    </form>
+                    {% else %}
+                    <span class="muted">Read</span>
+                    {% endif %}
+                </div>
+            </div>
+            <p>{{ n['message'] }}</p>
+            <div class="reminder-meta">
+                <span>{{ n['created_at'] }}</span>
+                {% if n['house_id'] %}<span>Household: {{ n['house_id'] }}</span>{% endif %}
+            </div>
+        </article>
+        {% else %}
+        <p class="empty-cell">No notifications for your account yet.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

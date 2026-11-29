@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Healthy Village Impact Dashboard | {{ system_app_name }}{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 8 &bull; HEALTHY VILLAGE IMPACT DASHBOARD</span>
+            <span class="eyebrow-muted">{{ settings['village_name'] }} &bull; Actual Database Records</span>
+        </div>
+        <h2>{{ t('heading.impact', 'Healthy Village Impact Dashboard') }}</h2>
+        <p class="page-subtitle">
+            Measurable operational indicators computed directly from registered households, sensor logs, complaints, hotspot inspections, and maintenance records.
+        </p>
+    </div>
+</section>
+
+<div class="disclaimer-box">
+    <strong>Evidence &amp; Scope Notice:</strong> All figures below reflect actual recorded database entries for the selected date range (excluding DEMO-* records). AQUAGUARD does not claim disease reduction or mosquito population reduction without independent field health surveys.
+</div>
+
+<section class="card card-accent-blue" style="margin-bottom: 1.25rem;">
+    <form method="GET" action="{{ url_for('impact_dashboard') }}" class="filter-form-grid">
+        <div class="form-group">
+            <label for="imp-from">From Date</label>
+            <input type="date" id="imp-from" name="date_from" value="{{ date_from }}">
+        </div>
+        <div class="form-group">
+            <label for="imp-to">To Date</label>
+            <input type="date" id="imp-to" name="date_to" value="{{ date_to }}">
+        </div>
+        <div class="form-group">
+            <label for="imp-house">Household Drill-Down</label>
+            <select id="imp-house" name="household_id">
+                <option value="">All Households</option>
+                {% for hb in household_breakdown %}
+                <option value="{{ hb['id'] }}" {% if drill_household and drill_household['id'] == hb['id'] %}selected{% endif %}>
+                    {{ hb['house_id'] }} &ndash; {{ hb['owner_name'] }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">{{ t('common.filter', 'Apply Filter') }}</button>
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+            <a href="{{ url_for('impact_dashboard') }}" class="btn btn-secondary">{{ t('common.reset', 'Reset') }}</a>
+        </div>
+    </form>
+</section>
+
+<section class="impact-grid">
+    <article class="impact-card green">
+        <div class="impact-card-value">{{ total_households }}</div>
+        <div class="impact-card-label">Households Registered</div>
+        <div class="impact-card-sub">Active village registry</div>
+    </article>
+    <article class="impact-card blue">
+        <div class="impact-card-value">{{ households_monitored }}</div>
+        <div class="impact-card-label">Actively Monitored</div>
+        <div class="impact-card-sub">With readings in range</div>
+    </article>
+    <article class="impact-card blue">
+        <div class="impact-card-value">{{ complaints_total }}</div>
+        <div class="impact-card-label">Complaints Received</div>
+        <div class="impact-card-sub">{{ complaints_resolved }} resolved</div>
+    </article>
+    <article class="impact-card orange">
+        <div class="impact-card-value">{{ hotspots_reported }}</div>
+        <div class="impact-card-label">Potential Hotspots Reported</div>
+        <div class="impact-card-sub">{{ hotspot_inspections_completed }} inspections completed</div>
+    </article>
+    <article class="impact-card green">
+        <div class="impact-card-value">{{ maintenance_completed }}</div>
+        <div class="impact-card-label">Maintenance Completed</div>
+        <div class="impact-card-sub">Schedules done: {{ schedule_completed }}</div>
+    </article>
+    <article class="impact-card red">
+        <div class="impact-card-value">{{ overdue_maintenance_households }}</div>
+        <div class="impact-card-label">Households Overdue</div>
+        <div class="impact-card-sub">Pending &gt;14d or past due</div>
+    </article>
+    <article class="impact-card green">
+        <div class="impact-card-value">{{ devices_online }}</div>
+        <div class="impact-card-label">Devices Currently Online</div>
+        <div class="impact-card-sub">Active ESP32 nodes</div>
+    </article>
+    <article class="impact-card">
+        <div class="impact-card-value">{{ normal_pct }}%</div>
+        <div class="impact-card-label">Normal Readings</div>
+        <div class="impact-card-sub">{{ normal_readings }} of {{ total_readings }} readings</div>
+    </article>
+</section>
+
+{% if drill_household %}
+<section class="card card-accent-green" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <div>
+            <h3>Household Drill-Down: {{ drill_household['house_id'] }} ({{ drill_household['owner_name'] }})</h3>
+            <p>{{ drill_household['ward'] }} &bull; {{ drill_household['address'] }} &bull; Tank: {{ drill_household['tank_capacity_liters'] }} L</p>
+        </div>
+        <a href="{{ url_for('impact_dashboard', date_from=date_from, date_to=date_to) }}" class="btn btn-sm btn-secondary">Close Drill-Down</a>
+    </div>
+    <div class="forms-grid-2">
+        <div>
+            <h4>Recent Sensor Readings ({{ drill_readings|length }})</h4>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Time</th><th>Level</th><th>Flow</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for r in drill_readings %}
+                        <tr>
+                            <td class="cell-secondary">{{ r['recorded_at'] }}</td>
+                            <td>{{ "%.1f"|format(r['water_level']) }}%</td>
+                            <td>{{ "%.2f"|format(r['flow_rate']) }} L/min</td>
+                            <td>{{ r['status'] }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="empty-cell">No readings in selected range.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div>
+            <h4>Complaints ({{ drill_complaints|length }}) &amp; Maintenance ({{ drill_maintenance|length }})</h4>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Code</th><th>Category / Issue</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for c in drill_complaints %}
+                        <tr><td>{{ c['complaint_code'] }}</td><td>{{ c['category'] }}</td><td>{{ c['status'] }}</td></tr>
+                        {% endfor %}
+                        {% for m in drill_maintenance %}
+                        <tr><td>#M-{{ m['id'] }}</td><td>{{ m['issue_type'] }}</td><td>{{ m['status'] }}</td></tr>
+                        {% endfor %}
+                        {% if not drill_complaints and not drill_maintenance %}
+                        <tr><td colspan="3" class="empty-cell">No complaints or maintenance records found.</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<section class="charts-grid">
+    <div class="chart-container">
+        <h3>Daily Sensor Alerts Trend</h3>
+        <canvas id="impactAlertsChart" height="180"></canvas>
+    </div>
+    <div class="chart-container">
+        <h3>Reading Status Distribution</h3>
+        <canvas id="impactStatusChart" height="180"></canvas>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3>Household-Level Operational Breakdown</h3>
+            <p>Click "Drill Down" on any household to inspect its detailed telemetry, complaints, and maintenance history</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>{{ t('common.household', 'Household') }}</th>
+                    <th>Ward</th>
+                    <th>Readings</th>
+                    <th>Alerts</th>
+                    <th>Complaints</th>
+                    <th>Maintenance Done</th>
+                    <th>Overdue</th>
+                    <th>Drill-Down</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hb in household_breakdown %}
+                <tr>
+                    <td><strong>{{ hb['house_id'] }}</strong> &bull; {{ hb['owner_name'] }}</td>
+                    <td>{{ hb['ward'] }}</td>
+                    <td>{{ hb['readings_cnt'] }}</td>
+                    <td>{{ hb['alerts_cnt'] }}</td>
+                    <td>{{ hb['complaints_cnt'] }}</td>
+                    <td>{{ hb['maint_done_cnt'] }}</td>
+                    <td>{{ hb['overdue_cnt'] }}</td>
+                    <td>
+                        <a href="{{ url_for('impact_dashboard', date_from=date_from, date_to=date_to, household_id=hb['id']) }}" class="btn btn-sm btn-secondary">
+                            Drill Down
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty-cell">No households registered.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    const dailyLabels = {{ daily_alerts | map(attribute='day') | list | tojson }};
+    const dailyCounts = {{ daily_alerts | map(attribute='cnt') | list | tojson }};
+    const statusLabels = {{ status_dist | map(attribute='status') | list | tojson }};
+    const statusCounts = {{ status_dist | map(attribute='cnt') | list | tojson }};
+
+    const alertsCtx = document.getElementById('impactAlertsChart');
+    if (alertsCtx && window.Chart) {
+        new Chart(alertsCtx, {
+            type: 'bar',
+            data: {
+                labels: dailyLabels.length ? dailyLabels : ['No Alerts'],
+                datasets: [{
+                    label: 'Alert Readings',
+                    data: dailyCounts.length ? dailyCounts : [0],
+                    backgroundColor: '#d97706'
+                }]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+    }
+
+    const statusCtx = document.getElementById('impactStatusChart');
+    if (statusCtx && window.Chart) {
+        new Chart(statusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: statusLabels.length ? statusLabels : ['No Data'],
+                datasets: [{
+                    data: statusCounts.length ? statusCounts : [1],
+                    backgroundColor: ['#16a34a', '#dc2626', '#d97706', '#2563eb', '#7c3aed']
+                }]
+            },
+            options: { responsive: true }
+        });
+    }
+})();
+</script>
+{% endblock %}

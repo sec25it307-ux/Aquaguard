@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Public Awareness &amp; Community Participation | {{ system_app_name }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="eyebrow-row">
+            <span class="sim-banner-pill">STAGE 8 &bull; COMMUNITY AWARENESS &amp; PARTICIPATION</span>
+            <span class="eyebrow-muted">{{ system_village_name }} &bull; Residents &amp; Panchayat</span>
+        </div>
+        <h2>{{ t('heading.awareness', 'Public Awareness & Community Participation') }}</h2>
+        <p class="page-subtitle">
+            View greywater management guidance, household hygiene reminders, stagnant-water prevention tips, submit feedback, and track your submitted reports.
+        </p>
+    </div>
+</section>
+
+{% if role == 'admin' %}
+<section class="card card-accent-green" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <div>
+            <h3>Publish Awareness Message</h3>
+            <p>Share greywater management, household hygiene, drainage, stagnant-water prevention, or water conservation guidance</p>
+        </div>
+    </div>
+    <form method="POST" action="{{ url_for('publish_awareness_post') }}">
+        <div class="form-row-2">
+            <div class="form-group">
+                <label for="aw-cat">Category</label>
+                <select id="aw-cat" name="category" required>
+                    {% for cat in awareness_categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="aw-title">Message Title</label>
+                <input type="text" id="aw-title" name="title" placeholder="Clear, accessible title..." required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="aw-content">Message Content</label>
+            <textarea id="aw-content" name="content" rows="4" placeholder="Write simple, actionable guidance for village residents..." required></textarea>
+        </div>
+        <div class="form-group" style="flex-direction: row; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" id="aw-pub" name="is_published" value="1" checked>
+            <label for="aw-pub" style="margin: 0;">Publish immediately to all residents</label>
+        </div>
+        <button type="submit" class="btn btn-primary">{{ t('common.submit', 'Publish Message') }}</button>
+    </form>
+</section>
+{% endif %}
+
+<section class="forms-grid-2" style="margin-bottom: 1.5rem;">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>Active Hygiene Reminders</h3>
+                <p>Current Panchayat sanitation &amp; drainage reminders</p>
+            </div>
+            <a href="{{ url_for('reminders') }}" class="btn btn-sm btn-secondary">All Reminders</a>
+        </div>
+        {% for rem in hygiene_reminders %}
+        <div class="feedback-item">
+            <strong>{{ rem['title'] }}</strong>
+            <div class="cell-secondary">{{ rem['description'] }}</div>
+        </div>
+        {% else %}
+        <p class="cell-secondary">No active hygiene reminders.</p>
+        {% endfor %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3>My Submitted Reports Status</h3>
+                <p>Track complaints and potential hotspot reports you have submitted</p>
+            </div>
+            <a href="{{ url_for('complaints_portal') }}" class="btn btn-sm btn-secondary">Submit Report</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Code</th><th>Type</th><th>{{ t('common.status', 'Status') }}</th></tr></thead>
+                <tbody>
+                    {% for c in my_complaints %}
+                    <tr>
+                        <td><strong>{{ c['complaint_code'] }}</strong></td>
+                        <td>{{ c['category'] }}</td>
+                        <td>{{ c['status'] }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% for h in my_hotspots %}
+                    <tr>
+                        <td><strong>{{ h['hotspot_code'] }}</strong></td>
+                        <td>{{ h['observed_condition'] }}</td>
+                        <td>{{ h['inspection_status'] }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% if not my_complaints and not my_hotspots %}
+                    <tr><td colspan="3" class="empty-cell">You have not submitted any complaints or hotspot reports yet.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<h3 class="section-heading">Awareness &amp; Guidance Messages</h3>
+{% for post in posts %}
+<article class="awareness-post-card">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.5rem;">
+        <div>
+            <span class="awareness-category-badge">{{ post['category'] }}</span>
+            <h3>{{ post['title'] }}</h3>
+            <div class="cell-secondary">
+                {% if post['is_published'] %}
+                Published: {{ post['published_at'] or post['created_at'] }}
+                {% else %}
+                Draft (not visible to residents)
+                {% endif %}
+            </div>
+        </div>
+        {% if role == 'admin' %}
+        <form method="POST" action="{{ url_for('toggle_awareness_post', post_id=post['id']) }}">
+            <button type="submit" class="btn btn-sm btn-secondary">
+                {{ 'Unpublish' if post['is_published'] else 'Publish Now' }}
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="awareness-content">{{ post['content'] }}</div>
+
+    {% if post['is_published'] %}
+    <div class="feedback-section">
+        <strong style="font-size:0.88rem;">Community Feedback ({{ feedback_map.get(post['id'], [])|length }})</strong>
+        {% for fb in feedback_map.get(post['id'], []) %}
+        <div class="feedback-item">
+            <strong>{{ fb['user_name'] or 'Resident' }}</strong>
+            <span class="cell-secondary">&bull; {{ 'Helpful' if fb['helpful'] else 'Suggestion' }} &bull; {{ fb['submitted_at'] }}</span>
+            <div>{{ fb['feedback_text'] }}</div>
+        </div>
+        {% endfor %}
+
+        {% if post['id'] not in already_submitted %}
+        <form method="POST" action="{{ url_for('submit_feedback') }}" class="inline-update-form" style="margin-top:0.75rem;">
+            <input type="hidden" name="post_id" value="{{ post['id'] }}">
+            <select name="helpful" aria-label="Was this guidance helpful?" class="input-compact">
+                <option value="1">Helpful</option>
+                <option value="0">Needs Clarification</option>
+            </select>
+            <input type="text" name="feedback_text" placeholder="Share sanitation feedback or question..." required class="input-compact" style="flex:1; min-width:220px;" aria-label="Sanitation feedback">
+            <button type="submit" class="btn btn-sm btn-primary">Submit Feedback</button>
+        </form>
+        {% else %}
+        <p class="cell-secondary" style="margin-top:0.5rem;">You have already submitted feedback for this message.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</article>
+{% else %}
+<div class="card">
+    <p class="empty-cell">No awareness messages published yet.</p>
+</div>
+{% endfor %}
+{% endblock %}
